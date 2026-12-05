@@ -235,11 +235,10 @@ def _fetch_ytdlp(url, cookie_file=None):
     unavailable / rate-limited / returns non-200).
     """
     base_opts = {
-        # Temporary diagnostics on the isolated test branch: verbose output
-        # confirms whether the bgutil plugin is discovered and contacted.
-        'quiet': False,
-        'no_warnings': False,
-        'verbose': True,
+        # Keep routine service logs concise after the PO-token diagnostic run.
+        'quiet': True,
+        'no_warnings': True,
+        'verbose': False,
         'skip_download': True,
         'noplaylist': True,
         'socket_timeout': 25,
