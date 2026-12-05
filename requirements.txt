@@ -9,3 +9,4 @@ flask
 requests
 sorl-thumbnail-async
 yt-dlp
+bgutil-ytdlp-pot-provider==2.0.2
