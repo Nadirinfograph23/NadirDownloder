@@ -11,6 +11,7 @@ Retries: up to 3 attempts on the ytdown.to API.
 Polling: up to 15 polls × 2s delay per quality (max ~30s per quality).
 """
 
+import os
 import time
 import requests as _requests
 import yt_dlp
@@ -190,6 +191,14 @@ def _fetch_ytdown(url):
 
 
 _YTDLP_RETRY_SETS = [
+    # Preferred modern client: the bgutil plugin supplies a fresh GVS PO Token.
+    {
+        'extractor_args': {
+            'youtube': {
+                'player_client': ['mweb'],
+            },
+        },
+    },
     {
         'extractor_args': {
             'youtube': {
@@ -232,6 +241,15 @@ def _fetch_ytdlp(url, cookie_file=None):
         'extractor_retries': 2,
         'age_limit': 99,
     }
+    # The provider is private to the Railway test environment; never expose it publicly.
+    base_opts['extractor_args'] = {
+        'youtubepot-bgutilhttp': {
+            'base_url': os.environ.get(
+                'BGUTIL_POT_BASE_URL',
+                'http://bgutil-pot.railway.internal:4416',
+            ),
+        },
+    }
     if cookie_file:
         base_opts['cookiefile'] = cookie_file
 
@@ -239,6 +257,12 @@ def _fetch_ytdlp(url, cookie_file=None):
     for retry_set in _YTDLP_RETRY_SETS:
         try:
             opts = {**base_opts, **retry_set}
+            # Merge extractor namespaces so retry-specific YouTube clients retain
+            # the private PO-token provider endpoint.
+            opts['extractor_args'] = {
+                **base_opts.get('extractor_args', {}),
+                **retry_set.get('extractor_args', {}),
+            }
             with yt_dlp.YoutubeDL(opts) as ydl:
                 info = ydl.extract_info(url, download=False)
             if not info:
