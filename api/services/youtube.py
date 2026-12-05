@@ -195,7 +195,9 @@ _YTDLP_RETRY_SETS = [
     {
         'extractor_args': {
             'youtube': {
-                'player_client': ['mweb'],
+                # Include additional clients so yt-dlp reaches the PO-token
+                # stage when one client is rejected before token generation.
+                'player_client': ['mweb', 'tv', 'web_safari'],
             },
         },
     },
@@ -233,8 +235,11 @@ def _fetch_ytdlp(url, cookie_file=None):
     unavailable / rate-limited / returns non-200).
     """
     base_opts = {
-        'quiet': True,
-        'no_warnings': True,
+        # Temporary diagnostics on the isolated test branch: verbose output
+        # confirms whether the bgutil plugin is discovered and contacted.
+        'quiet': False,
+        'no_warnings': False,
+        'verbose': True,
         'skip_download': True,
         'noplaylist': True,
         'socket_timeout': 25,
