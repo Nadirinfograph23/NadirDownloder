@@ -314,8 +314,8 @@ def extract_youtube(url, cookie_file=None):
         }
     except RuntimeError as e:
         msg = str(e).lower()
-        if 'unavailable' in msg or 'private' in msg:
-            return {'success': False, 'error': 'This video is private or unavailable.'}
+        # Do not stop here: ytdown.to can misclassify public Shorts or fail transiently.
+        # Always continue to the yt-dlp fallback before declaring the video unavailable.
     except Exception:
         pass
 
