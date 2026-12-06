@@ -42,12 +42,8 @@ _MAX_POLL_ATTEMPTS = 15
 _POLL_DELAY = 2
 
 
-def _poll_process4me(media_url, quality_label):
-    """
-    Poll a process4.me media URL until status=completed.
-    Returns {'url': fileUrl, 'quality': quality_label, 'format': 'mp4', 'size': fileSize}
-    or None on failure.
-    """
+def _poll_process4me(media_url, quality_label, media_format="mp4", media_type="video"):
+    """Poll process4.me and return a resolved media link without exposing task URLs."""
     headers = {
         'User-Agent': _UA,
         'Referer': 'https://app.ytdown.to/',
@@ -68,8 +64,9 @@ def _poll_process4me(media_url, quality_label):
                     return {
                         'url': file_url,
                         'quality': quality_label,
-                        'format': 'mp4',
+                        'format': media_format,
                         'size': file_size,
+                        'media_type': media_type,
                     }
                 return None
             if status in ('error', 'failed'):
@@ -81,10 +78,8 @@ def _poll_process4me(media_url, quality_label):
 
 
 def _fetch_ytdown(url):
-    """
-    Call the ytdown.to proxy API and return a list of resolved download links.
-    Returns (title, thumbnail, links) or raises an exception.
-    """
+    """Resolve both video and audio using YTDown only; never invoke yt-dlp here."""
+    last_error = "YTDown returned no usable media items"
     for attempt in range(1, _MAX_API_RETRIES + 1):
         try:
             resp = _requests.post(
@@ -94,99 +89,97 @@ def _fetch_ytdown(url):
                 timeout=30,
             )
             if resp.status_code != 200:
+                last_error = f"YTDown HTTP {resp.status_code}"
                 if attempt < _MAX_API_RETRIES:
                     time.sleep(1)
                     continue
-                raise RuntimeError(f'ytdown.to returned HTTP {resp.status_code}')
+                raise RuntimeError(last_error)
 
             raw = resp.text
             idx = raw.find('{')
             if idx < 0:
-                raise RuntimeError('No JSON in response')
-
+                raise RuntimeError("YTDown response contained no JSON")
             data = resp.json() if idx == 0 else __import__('json').loads(raw[idx:])
             api = data.get('api', {})
             status = (api.get('status') or '').lower()
-
             if status == 'error':
                 code = api.get('code', '')
-                if code == 503:
-                    raise RuntimeError('ytdown.to is in maintenance mode')
-                raise RuntimeError(api.get('message') or 'Unknown error from ytdown.to')
-
-            if api.get('service', '').upper() != 'YOUTUBE':
-                raise RuntimeError('Not a YouTube URL')
-
-            if status != 'ok':
+                last_error = f"YTDown API error {code}: {api.get('message') or 'unknown'}"
                 if attempt < _MAX_API_RETRIES:
-                    time.sleep(2)
+                    time.sleep(1)
                     continue
-                raise RuntimeError(f'Unexpected status: {status}')
+                raise RuntimeError(last_error)
+            if api.get('service', '').upper() != 'YOUTUBE':
+                raise RuntimeError("YTDown did not identify the URL as YouTube")
+            if status != 'ok':
+                last_error = f"YTDown unexpected API status: {status or 'empty'}"
+                if attempt < _MAX_API_RETRIES:
+                    time.sleep(1)
+                    continue
+                raise RuntimeError(last_error)
 
             title = api.get('title') or 'YouTube Video'
             thumbnail = api.get('imagePreviewUrl') or ''
-
-            # Filter only Video MP4 items
-            media_items = api.get('mediaItems', [])
-            video_items = [
-                m for m in media_items
-                if m.get('type') == 'Video' and
-                   m.get('mediaExtension', '').upper() == 'MP4' and
-                   m.get('mediaUrl')
-            ]
-
-            if not video_items:
-                raise RuntimeError('No video MP4 formats found')
-
-            # Resolve links (poll process4.me for each quality)
+            media_items = api.get('mediaItems', []) or []
             links = []
-            seen_qualities = set()
-            for item in video_items:
-                raw_quality = item.get('mediaQuality', '')
-                # Map "FHD" → "1080p", "HD" → "720p", etc.
-                # Also handle direct strings like "1080p"
-                quality_label = _QUALITY_LABEL.get(raw_quality, raw_quality)
-                if not quality_label:
-                    quality_label = 'Best Quality'
-                if quality_label in seen_qualities:
+            seen = set()
+
+            for item in media_items:
+                kind = str(item.get('type') or '').lower()
+                ext = str(item.get('mediaExtension') or '').lower().lstrip('.')
+                media_url = item.get('mediaUrl') or ''
+                if not media_url or kind not in ('video', 'audio'):
                     continue
-                seen_qualities.add(quality_label)
+                if kind == 'video' and ext not in ('mp4', 'm4v'):
+                    continue
+                if kind == 'audio' and ext not in ('m4a', 'mp3', 'aac', 'opus', 'webm'):
+                    continue
 
-                media_url = item.get('mediaUrl', '')
-                task = item.get('mediaTask', '').lower()
+                quality_raw = str(item.get('mediaQuality') or '')
+                quality = _QUALITY_LABEL.get(quality_raw, quality_raw or ('Audio' if kind == 'audio' else 'Best Quality'))
+                identity = (kind, ext, quality)
+                if identity in seen:
+                    continue
+                seen.add(identity)
 
+                task = str(item.get('mediaTask') or '').lower()
                 if task == 'download':
-                    # Already a direct download link
-                    links.append({
+                    resolved = {
                         'url': media_url,
-                        'quality': quality_label,
-                        'format': 'mp4',
+                        'quality': quality,
+                        'format': ext,
                         'size': item.get('mediaFileSize', ''),
-                    })
+                        'media_type': kind,
+                    }
                 else:
-                    # task=merge or render: poll process4.me
-                    resolved = _poll_process4me(media_url, quality_label)
-                    if resolved:
-                        links.append(resolved)
-
-                # Stop after getting top 4 qualities
-                if len(links) >= 4:
-                    break
+                    resolved = _poll_process4me(media_url, quality, ext, kind)
+                if resolved:
+                    links.append(resolved)
 
             if not links:
-                raise RuntimeError('All download links failed to resolve')
+                types = sorted({str(x.get('type')) + '/' + str(x.get('mediaExtension')) for x in media_items})
+                last_error = "YTDown supplied no resolved video/audio links; media types=" + ",".join(types[:12])
+                raise RuntimeError(last_error)
 
-            return title, thumbnail, links
+            if not any(x.get('media_type') == 'video' for x in links):
+                last_error = "YTDown audio resolved but no MP4 video link resolved"
+            if not any(x.get('media_type') == 'audio' for x in links):
+                last_error = "YTDown video resolved but no separate audio link resolved"
+
+            return title, thumbnail, links, last_error if len(links) else None
 
         except RuntimeError:
-            raise
-        except Exception as e:
+            if attempt >= _MAX_API_RETRIES:
+                raise
+            time.sleep(1)
+        except Exception as exc:
+            last_error = f"YTDown request failed: {type(exc).__name__}: {str(exc)[:240]}"
             if attempt < _MAX_API_RETRIES:
                 time.sleep(1)
                 continue
-            raise RuntimeError(str(e))
+            raise RuntimeError(last_error)
 
-    raise RuntimeError('All ytdown.to attempts exhausted')
+    raise RuntimeError(last_error)
 
 
 _YTDLP_RETRY_SETS = [
@@ -219,10 +212,7 @@ _YTDLP_RETRY_SETS = [
 
 
 def _fetch_ytdlp(url, cookie_file=None):
-    """
-    Fallback extractor using yt-dlp directly (used when ytdown.to is
-    unavailable / rate-limited / returns non-200).
-    """
+    """Fallback extractor; returns both progressive MP4 video and audio-only formats."""
     base_opts = {
         'quiet': True,
         'no_warnings': True,
@@ -246,28 +236,44 @@ def _fetch_ytdlp(url, cookie_file=None):
 
             formats = info.get('formats') or []
             links = []
-            seen_qualities = set()
-            # Prefer progressive (video+audio) mp4 formats, best first.
             progressive = [
                 f for f in formats
                 if f.get('url') and f.get('vcodec') != 'none'
                 and f.get('acodec') != 'none' and f.get('ext') == 'mp4'
             ]
             progressive.sort(key=lambda f: f.get('height') or 0, reverse=True)
+            seen_video = set()
             for f in progressive:
                 height = f.get('height')
                 quality = f'{height}p' if height else 'Best Quality'
-                if quality in seen_qualities:
+                if quality in seen_video:
                     continue
-                seen_qualities.add(quality)
+                seen_video.add(quality)
                 links.append({
                     'url': f['url'],
                     'quality': quality,
                     'format': 'mp4',
                     'size': _format_bytes(f.get('filesize') or f.get('filesize_approx')),
+                    'media_type': 'video',
                 })
-                if len(links) >= 4:
+                if len(seen_video) >= 4:
                     break
+
+            audio_only = [
+                f for f in formats
+                if f.get('url') and f.get('acodec') != 'none'
+                and f.get('vcodec') == 'none' and f.get('ext') in ('m4a', 'mp3', 'opus', 'webm')
+            ]
+            audio_only.sort(key=lambda f: (f.get('abr') or 0), reverse=True)
+            if audio_only:
+                f = audio_only[0]
+                links.append({
+                    'url': f['url'],
+                    'quality': f'{int(f.get("abr") or 0)}kbps' if f.get('abr') else 'Audio',
+                    'format': f.get('ext') or 'm4a',
+                    'size': _format_bytes(f.get('filesize') or f.get('filesize_approx')),
+                    'media_type': 'audio',
+                })
 
             if not links and info.get('url'):
                 height = info.get('height')
@@ -276,6 +282,7 @@ def _fetch_ytdlp(url, cookie_file=None):
                     'quality': f'{height}p' if height else 'Best Quality',
                     'format': 'mp4',
                     'size': '',
+                    'media_type': 'video',
                 })
 
             if links:
@@ -297,29 +304,24 @@ def _format_bytes(num_bytes):
 
 
 def extract_youtube(url, cookie_file=None):
-    """
-    Main entry point. Returns a dict with success/title/thumbnail/links.
-
-    Tries ytdown.to first (no yt-dlp signature/PO-token issues), then
-    falls back to yt-dlp directly if ytdown.to is down/blocked.
-    """
+    """Try YTDown first, report its exact outcome, then use yt-dlp as fallback."""
+    ytdown_diagnostic = None
     try:
-        title, thumbnail, links = _fetch_ytdown(url)
-        return {
+        title, thumbnail, links, diagnostic = _fetch_ytdown(url)
+        result = {
             'success': True,
             'title': title,
             'thumbnail': thumbnail,
             'platform': 'youtube',
+            'provider': 'ytdown',
             'links': links,
         }
-    except RuntimeError as e:
-        msg = str(e).lower()
-        if 'unavailable' in msg or 'private' in msg:
-            return {'success': False, 'error': 'This video is private or unavailable.'}
-    except Exception:
-        pass
+        if diagnostic:
+            result['ytdown_note'] = diagnostic
+        return result
+    except Exception as exc:
+        ytdown_diagnostic = str(exc)[:400]
 
-    # ── Fallback: yt-dlp direct extraction ──────────────────────────────────
     try:
         title, thumbnail, links = _fetch_ytdlp(url, cookie_file)
         return {
@@ -327,10 +329,22 @@ def extract_youtube(url, cookie_file=None):
             'title': title,
             'thumbnail': thumbnail,
             'platform': 'youtube',
+            'provider': 'yt-dlp-fallback',
+            'ytdown_error': ytdown_diagnostic,
             'links': links,
         }
-    except Exception as e:
-        msg = str(e).lower()
+    except Exception as exc:
+        msg = str(exc).lower()
         if 'unavailable' in msg or 'private' in msg:
-            return {'success': False, 'error': 'This video is private or unavailable.'}
-        return {'success': False, 'error': f'Could not extract YouTube video. {e}'}
+            return {
+                'success': False,
+                'provider': 'none',
+                'ytdown_error': ytdown_diagnostic,
+                'error': 'This video is private or unavailable.',
+            }
+        return {
+            'success': False,
+            'provider': 'none',
+            'ytdown_error': ytdown_diagnostic,
+            'error': f'Could not extract YouTube video. {exc}',
+        }
