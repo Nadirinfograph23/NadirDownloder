@@ -1,0 +1,111 @@
+name: YTDown direct smoke test
+
+on:
+  push:
+    branches:
+      - test/ytdown-audio-video-smoke-20261206
+    paths:
+      - .github/workflows/ytdown-smoke.yml
+
+permissions:
+  contents: read
+
+jobs:
+  ytdown:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Test YTDown video and audio without yt-dlp fallback
+        env:
+          TEST_URL: https://youtube.com/shorts/2dgaB3ErmjQ?si=Wz55MozxC63mRFbC
+        run: |
+          python - <<'PY'
+          import os, sys, time, json
+          from urllib.parse import urlparse
+          import requests
+
+          endpoint = "https://app.ytdown.to/proxy.php"
+          headers = {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
+              "Origin": "https://app.ytdown.to",
+              "Referer": "https://app.ytdown.to/fr23/",
+              "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+              "X-Requested-With": "XMLHttpRequest",
+              "Accept": "*/*",
+          }
+          url = os.environ["TEST_URL"]
+          try:
+              response = requests.post(endpoint, data={"url": url}, headers=headers, timeout=35)
+              print("YTDown HTTP:", response.status_code)
+              response.raise_for_status()
+              raw = response.text
+              start = raw.find("{")
+              if start < 0:
+                  raise RuntimeError("YTDown response did not contain JSON")
+              payload = json.loads(raw[start:])
+              api = payload.get("api", {})
+              print("YTDown API status:", api.get("status"))
+              print("YTDown service:", api.get("service"))
+              if api.get("status") != "ok":
+                  raise RuntimeError("YTDown did not return status=ok: " + str(api.get("message") or api.get("code") or "unknown"))
+              items = api.get("mediaItems") or []
+              print("Media item count:", len(items))
+              print("Media item types:", sorted({str(x.get("type")) + "/" + str(x.get("mediaExtension")) for x in items}))
+              wanted = [("video", "Video"), ("audio", "Audio")]
+              failures = []
+              for label, kind in wanted:
+                  candidates = [x for x in items if str(x.get("type", "")).lower() == kind.lower() and x.get("mediaUrl")]
+                  if label == "video":
+                      candidates = [x for x in candidates if str(x.get("mediaExtension", "")).lower() in ("mp4", "m4v")]
+                  if not candidates:
+                      print(label.upper() + ": NOT FOUND")
+                      failures.append(label + " item missing")
+                      continue
+                  item = candidates[0]
+                  media_url = item["mediaUrl"]
+                  task = str(item.get("mediaTask", "")).lower()
+                  final_url = media_url if task == "download" else None
+                  if not final_url:
+                      for attempt in range(15):
+                          poll = requests.get(media_url, headers={
+                              "User-Agent": headers["User-Agent"],
+                              "Referer": "https://app.ytdown.to/",
+                              "Accept": "application/json",
+                          }, timeout=15)
+                          if poll.status_code == 200:
+                              state = poll.json()
+                              status = str(state.get("status", "")).lower()
+                              if status == "completed":
+                                  final_url = state.get("fileUrl")
+                                  break
+                              if status in ("error", "failed"):
+                                  print(label.upper() + " poll failed:", status)
+                                  break
+                          time.sleep(2)
+                  if not final_url:
+                      print(label.upper() + ": RESOLUTION FAILED")
+                      failures.append(label + " did not resolve")
+                      continue
+                  parsed = urlparse(final_url)
+                  if parsed.scheme != "https" or not parsed.hostname:
+                      print(label.upper() + ": INVALID FINAL URL")
+                      failures.append(label + " invalid URL")
+                      continue
+                  try:
+                      probe = requests.get(final_url, headers={"User-Agent": headers["User-Agent"], "Range": "bytes=0-0"}, timeout=20, stream=True)
+                      content_type = probe.headers.get("Content-Type", "")
+                      print(label.upper() + " file probe:", probe.status_code, "type=", content_type, "host=", parsed.hostname)
+                      probe.close()
+                      if probe.status_code not in (200, 206) or "html" in content_type.lower():
+                          failures.append(label + " final file probe failed")
+                  except Exception as exc:
+                      print(label.upper() + " probe error:", type(exc).__name__)
+                      failures.append(label + " probe exception")
+              if failures:
+                  print("RESULT: PARTIAL/FAILED -", "; ".join(failures))
+                  sys.exit(1)
+              print("RESULT: YTDOWN VIDEO AND AUDIO LINKS RESOLVED AND FILE PROBES PASSED")
+          except Exception as exc:
+              print("RESULT: YTDOWN DIRECT TEST FAILED:", type(exc).__name__, str(exc)[:500])
+              sys.exit(1)
+          PY
