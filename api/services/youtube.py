@@ -15,21 +15,24 @@ import time
 import requests as _requests
 import yt_dlp
 
-_UA = (
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
-    'AppleWebKit/537.36 (KHTML, like Gecko) '
-    'Chrome/124.0.0.0 Safari/537.36'
-)
+_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36'
 
 _YTDOWN_URL = 'https://app.ytdown.to/proxy.php'
 _YTDOWN_HEADERS = {
     'User-Agent': _UA,
     'Origin': 'https://app.ytdown.to',
-    'Referer': 'https://app.ytdown.to/fr23/',
+    'Referer': 'https://app.ytdown.to/en27/',
     'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
     'X-Requested-With': 'XMLHttpRequest',
     'Accept': '*/*',
+    'sec-ch-ua': '"Google Chrome";v="147", "Not.A/Brand";v="8", "Chromium";v="147"',
+    'sec-ch-ua-mobile': '?0',
+    'sec-ch-ua-platform': '"Windows"',
+    'sec-fetch-dest': 'empty',
+    'sec-fetch-mode': 'cors',
+    'sec-fetch-site': 'same-origin',
 }
+
 
 _QUALITY_LABEL = {
     'FHD': '1080p',
@@ -40,6 +43,36 @@ _QUALITY_LABEL = {
 _MAX_API_RETRIES = 3
 _MAX_POLL_ATTEMPTS = 15
 _POLL_DELAY = 2
+
+
+def _resolve_ytdown_media(media_url, quality_label, media_format="mp4", media_type="video"):
+    """Ask YTDown to resolve its media task; retain process4.me polling as fallback."""
+    try:
+        response = _requests.post(
+            _YTDOWN_URL,
+            data={'url': media_url},
+            headers=_YTDOWN_HEADERS,
+            timeout=25,
+        )
+        if response.status_code == 200:
+            raw = response.text
+            idx = raw.find('{')
+            if idx >= 0:
+                payload = response.json() if idx == 0 else __import__('json').loads(raw[idx:])
+                api = payload.get('api', {})
+                file_url = api.get('fileUrl') or payload.get('fileUrl')
+                if file_url and str(file_url).startswith('https://'):
+                    return {
+                        'url': file_url,
+                        'quality': quality_label,
+                        'format': media_format,
+                        'size': api.get('fileSize', ''),
+                        'media_type': media_type,
+                    }
+    except Exception:
+        pass
+    # Some YTDown responses expose an asynchronous process4.me task URL instead.
+    return _poll_process4me(media_url, quality_label, media_format, media_type)
 
 
 def _poll_process4me(media_url, quality_label, media_format="mp4", media_type="video"):
@@ -152,7 +185,7 @@ def _fetch_ytdown(url):
                         'media_type': kind,
                     }
                 else:
-                    resolved = _poll_process4me(media_url, quality, ext, kind)
+                    resolved = _resolve_ytdown_media(media_url, quality, ext, kind)
                 if resolved:
                     links.append(resolved)
 
