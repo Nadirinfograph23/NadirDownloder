@@ -1,6 +1,6 @@
 """
 YouTube download service — yt-dlp only.
-YTDown has been intentionally removed after repeated HTTP 403 responses.
+The previously used third-party extraction endpoint has been removed.
 Returns progressive MP4 video links and a separate audio-only link when
 available. Link extraction is not represented as a completed file download.
 """
