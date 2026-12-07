@@ -174,7 +174,36 @@ def api_proxy():
     safe_name = _proxy_module._sanitise_filename(filename)
     disposition = f'{safe_name}.{fmt}'
 
-    # Platforms that always re-extract fresh via yt-dlp at download time
+    # Instagram uses the verified public/no-cookie extractor first.
+    # Its direct CDN links are short-lived, so proxy the fresh link immediately.
+    if platform == 'instagram':
+        try:
+            info = extract_video_info(video_url)
+        except Exception as e:
+            return _json_error(502, f'Instagram extraction failed: {e}')
+
+        if not isinstance(info, dict) or not info.get('success'):
+            error = info.get('error', 'Could not extract this public Instagram video.') if isinstance(info, dict) else 'Invalid Instagram extractor response'
+            return _json_error(422, error)
+
+        links = info.get('links') or []
+        cdn_url = None
+        for item in links:
+            candidate = item.get('url') if isinstance(item, dict) else item
+            if not isinstance(candidate, str) or not candidate:
+                continue
+            if urlparse(candidate).scheme != 'https':
+                continue
+            if _proxy_module._is_url_allowed(candidate, platform):
+                cdn_url = candidate
+                break
+
+        if not cdn_url:
+            return _json_error(502, 'Instagram extractor returned no approved CDN video URL')
+
+        return _direct_proxy(cdn_url, platform, disposition, fmt)
+
+    # Other platforms that always re-extract fresh via yt-dlp keep their existing path.
     if platform in _proxy_module.YTDLP_PLATFORMS:
         return _ytdlp_download(video_url, platform, format_id, disposition, fmt)
 

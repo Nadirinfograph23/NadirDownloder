@@ -5,6 +5,7 @@ on:
     branches:
       - "fix/instagram-public-no-cookies-2026-12-07"
       - "test/instagram-fallback-merged-2026-12-07"
+      - "fix/instagram-proxy-route-2026-12-07"
   pull_request:
     branches:
       - "main"
