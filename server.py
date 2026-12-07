@@ -89,12 +89,28 @@ threading.Thread(target=_auto_update_ytdlp, daemon=True).start()
 @app.route('/api/status')
 def api_status():
     import os as _os
+    import shutil as _shutil
+    import subprocess as _subprocess
     cookie_dir = _os.path.join(_os.path.dirname(__file__), 'cookies')
     cookie_files = [f for f in _os.listdir(cookie_dir) if f.endswith('.txt') and f != 'README.txt'] if _os.path.isdir(cookie_dir) else []
+    ffmpeg_path = _shutil.which('ffmpeg')
+    ffmpeg_version = None
+    if ffmpeg_path:
+        try:
+            version_check = _subprocess.run(
+                [ffmpeg_path, '-version'], capture_output=True, text=True, timeout=5
+            )
+            if version_check.returncode == 0 and version_check.stdout:
+                ffmpeg_version = version_check.stdout.splitlines()[0]
+        except Exception:
+            pass
     payload = {
         'ytdlp_version': yt_dlp.version.__version__,
         'ytdlp_update': _ytdlp_update_status,
         'cookie_files_loaded': cookie_files,
+        'ffmpeg_available': bool(ffmpeg_path and ffmpeg_version),
+        'ffmpeg_version': ffmpeg_version,
+        'ffprobe_available': bool(_shutil.which('ffprobe')),
     }
     resp = Response(json.dumps(payload), content_type='application/json')
     resp.headers['Access-Control-Allow-Origin'] = '*'
