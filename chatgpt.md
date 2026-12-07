@@ -11,7 +11,7 @@ Date: 2026-12-07
 ## Changes on branch
 Branch: `fix/instagram-public-no-cookies-2026-12-07`
 
-- `api/download.py`: Instagram service is called with `cookie_file=None`; Facebook, TikTok, YouTube, Pinterest, and X routing is unchanged.
+- `api/download.py`: Instagram service is called without a cookie argument; the Instagram extractor has no cookie-file support; Facebook, TikTok, YouTube, Pinterest, and X routing is unchanged.
 - `script.js` and `index.html`: Instagram is now detected and shown as a supported platform, and the existing `/api/download` route is used.
 - `api/services/instagram.py`: removed the optional Instagram cookie-file fallback; Snapinsta, Instasave, anonymous yt-dlp, and embed scraping remain.
 - `api/ig_download.py`: removed `IG_SESSION_ID` cookie construction from the legacy endpoint; yt-dlp fallback is anonymous.
