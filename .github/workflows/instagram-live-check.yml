@@ -1,0 +1,98 @@
+name: Instagram public live verification
+
+on:
+  push:
+    branches:
+      - "test/instagram-fallback-merged-2026-12-07"
+
+jobs:
+  live-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Install media probe
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+      - name: Test public Instagram extraction and inspect SSSInstagram form
+        run: |
+          python - <<'PY'
+          import os, re, sys, requests, subprocess
+          from bs4 import BeautifulSoup
+
+          target = "https://www.instagram.com/reel/De509VfoWhB/?cnvx=OWRhMGkxMzB0Nzhw"
+          base = "https://nadir-downloader-test-test.up.railway.app"
+          headers = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36"}
+
+          print("CHECK: deployed test service API")
+          try:
+              response = requests.post(base + "/api/download", json={"url": target}, headers=headers, timeout=150)
+              print("api_status:", response.status_code)
+              data = response.json()
+          except Exception as exc:
+              print("api_request_error:", type(exc).__name__, str(exc)[:240])
+              data = {}
+
+          links = data.get("links") or []
+          print("extract_success:", bool(data.get("success")))
+          print("link_count:", len(links))
+          if data.get("success") and links:
+              media = links[0].get("url", "")
+              host = re.sub(r"^https?://", "", media).split("/")[0]
+              print("media_host:", host)
+              if not any(x in host.lower() for x in ("cdninstagram.com", "fbcdn.net")):
+                  print("FAIL: unexpected media host")
+                  sys.exit(2)
+              try:
+                  r = requests.get(media, headers=headers, stream=True, timeout=90)
+                  print("media_status:", r.status_code)
+                  print("media_type:", r.headers.get("Content-Type", ""))
+                  r.raise_for_status()
+                  path = "/tmp/instagram-live.mp4"
+                  total = 0
+                  with open(path, "wb") as f:
+                      for chunk in r.iter_content(1024 * 256):
+                          if chunk:
+                              total += len(chunk)
+                              f.write(chunk)
+                          if total > 100 * 1024 * 1024:
+                              break
+                  print("downloaded_bytes:", total)
+                  probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", path], capture_output=True, text=True, timeout=30)
+                  streams = sorted(set(x.strip() for x in probe.stdout.splitlines() if x.strip()))
+                  print("ffprobe_exit:", probe.returncode)
+                  print("streams:", ",".join(streams))
+                  if probe.returncode == 0 and "video" in streams and "audio" in streams:
+                      print("RESULT: PASS video+audio")
+                      sys.exit(0)
+                  print("RESULT: extracted media is not confirmed video+audio")
+                  sys.exit(3)
+              except Exception as exc:
+                  print("media_check_error:", type(exc).__name__, str(exc)[:240])
+                  sys.exit(4)
+          else:
+              print("InDown-first extractor did not return a media link; inspect SSSInstagram next.")
+
+          print("CHECK: SSSInstagram public form discovery")
+          try:
+              page = requests.get("https://sssinstagram.com/fr", headers=headers, timeout=30)
+              print("sss_page_status:", page.status_code)
+              soup = BeautifulSoup(page.text, "html.parser")
+              forms = soup.find_all("form")
+              print("sss_form_count:", len(forms))
+              for i, form in enumerate(forms[:5], 1):
+                  action = requests.compat.urljoin(page.url, form.get("action") or page.url)
+                  fields = []
+                  for field in form.find_all(["input", "textarea", "button", "select"]):
+                      name = field.get("name")
+                      if name:
+                          fields.append(name)
+                  print("sss_form", i, "method", (form.get("method") or "get").lower(), "action_host", requests.compat.urlparse(action).hostname, "fields", ",".join(fields))
+              scripts = [s.get("src") for s in soup.find_all("script") if s.get("src")]
+              print("sss_script_count:", len(scripts))
+              for src in scripts[:10]:
+                  print("sss_script:", requests.compat.urljoin(page.url, src))
+          except Exception as exc:
+              print("sss_inspection_error:", type(exc).__name__, str(exc)[:240])
+          print("RESULT: SSS form discovery only; no login or cookies used.")
+          PY
