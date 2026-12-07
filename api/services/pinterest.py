@@ -403,7 +403,7 @@ def _try_pindown(url):
         soup = _BS(page.text, 'html.parser')
         for form in soup.find_all('form'):
             action = _requests.compat.urljoin(page.url, form.get('action') or page.url)
-            if 'pindown.io' not in action.lower():
+            if (_requests.compat.urlparse(action).hostname or '').lower() not in ('pindown.io', 'www.pindown.io'):
                 continue
             data, candidates = {}, []
             for field in form.find_all(['input', 'textarea']):
@@ -424,8 +424,12 @@ def _try_pindown(url):
             if target is None:
                 continue
             data[target[0]] = url
-            response = session.post(action, data=data,
-                headers={'Referer': page.url, 'Origin': 'https://pindown.io'}, timeout=25)
+            headers = {'Referer': page.url, 'Origin': 'https://pindown.io'}
+            method = (form.get('method') or 'get').strip().lower()
+            if method == 'get':
+                response = session.get(action, params=data, headers=headers, timeout=25)
+            else:
+                response = session.post(action, data=data, headers=headers, timeout=25)
             if response.status_code != 200:
                 continue
             html = response.text.replace('\\/', '/').replace('&amp;', '&').replace('\\u0026', '&')
