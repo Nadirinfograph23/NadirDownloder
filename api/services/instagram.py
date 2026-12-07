@@ -287,6 +287,59 @@ def _try_embed_page(url):
     return []
 
 
+
+# ── Public InDown fallback (no cookies/login) ────────────────────────────────
+def _try_indown(url):
+    """Discover InDown's public form dynamically; never use private/session endpoints."""
+    try:
+        from bs4 import BeautifulSoup
+        session = _requests.Session()
+        session.headers.update({'User-Agent': _UA_DESKTOP})
+        page = session.get('https://indown.io/fr4', timeout=20)
+        if page.status_code != 200:
+            return []
+        soup = BeautifulSoup(page.text, 'html.parser')
+        for form in soup.find_all('form'):
+            action = _requests.compat.urljoin(page.url, form.get('action') or page.url)
+            if 'indown.io' not in action.lower():
+                continue
+            data, candidates = {}, []
+            for field in form.find_all(['input', 'textarea']):
+                name = field.get('name')
+                if not name:
+                    continue
+                typ = (field.get('type') or '').lower()
+                if typ == 'hidden':
+                    data[name] = field.get('value', '')
+                elif typ not in ('submit', 'button', 'checkbox', 'radio', 'file'):
+                    candidates.append((name, field))
+            target = next((x for x in candidates if any(
+                word in (x[0] + ' ' + x[1].get('id', '') + ' ' +
+                         x[1].get('placeholder', '')).lower()
+                for word in ('url', 'link'))), None)
+            if target is None and len(candidates) == 1:
+                target = candidates[0]
+            if target is None:
+                continue
+            data[target[0]] = url
+            response = session.post(action, data=data,
+                headers={'Referer': page.url, 'Origin': 'https://indown.io'}, timeout=25)
+            if response.status_code != 200:
+                continue
+            html = response.text.replace('\\/', '/').replace('&amp;', '&').replace('\\u0026', '&')
+            matches = _CDN_RE.findall(html)
+            matches += re.findall(r"https?://[^\\s\"'<>]+\\.mp4(?:\\?[^\\s\"'<>]*)?", html, re.I)
+            result, seen = [], set()
+            for item in matches:
+                if item not in seen and any(host in item.lower() for host in ('cdninstagram', 'fbcdn')):
+                    seen.add(item)
+                    result.append({'url': item, 'quality': 'Best Quality', 'format': 'mp4', 'size': ''})
+            if result:
+                return result[:3]
+    except Exception:
+        return []
+    return []
+
 # ── Main extractor ────────────────────────────────────────────────────────────
 
 def extract_instagram(url):
@@ -304,7 +357,7 @@ def extract_instagram(url):
             'links': links,
         }
 
-    # Strategy 1: snapinsta (most reliable for public posts)
+    # Strategy 1: InDown public form (no cookies)\n    links = _try_indown(url)\n    if links:\n        return _success(links)\n\n    # Strategy 2: snapinsta (most reliable for public posts)
     links = _try_snapinsta(url)
     if links:
         return _success(links)
