@@ -73,10 +73,10 @@ Branch: `fix/facebook-audio-tiktok-photo-mode-2026-12-07`
 - Restored the existing Railway test service to its exact prior source: branch `fix/facebook-audio-tiktok-photo-mode-2026-12-07`, pinned commit `1aaf9c213ab9ffac180e648bf93d48e310bb8fd9`; restore deployment reached SUCCESS and healthcheck passed.
 - No production service, `main` branch, DZ Agent integration, or user Instagram cookies were changed.
 
-## 2026-12-07 — إضافة parth-dl كخيار احتياطي مستقل لـ Instagram
-- أضيفت المكتبة المفتوحة parth-dl==1.2.1 إلى requirements.txt دون تغيير اعتمادات المنصات الأخرى.
-- أضيفت الدالة _try_parth_dl كخيار احتياطي بعد InDown، وتقرأ بيانات المنشورات العامة دون Cookies أو تسجيل دخول أو API key.
-- لا تُقبل إلا روابط HTTPS من نطاقات Instagram CDN، وتُفضّل صيغة الفيديو التي تؤكد has_audio=True مع الحفاظ على معاملات الرابط الموقّع.
-- أضيفت اختبارات mocked لاختيار صيغة الفيديو ذات الصوت ورفض روابط CDN الخارجية.
-- هذه التغييرات على فرع الاختبار فقط؛ لم تُنشر إلى Railway ولم تُدمج في main أو الإنتاج. لم يُجرَ بعد اختبار حي لـ parth-dl على Reel المستخدم.
-- ReelsDl لم يُدمج: صفحة الموقع تشرح واجهة الاستخدام، لكن لم نعثر على API موثقة للاستخدام البرمجي؛ لا نريد تخمين endpoint.
+## 2026-12-07 — تقييم بدائل Instagram الإضافية
+- فُحص ReelsDl؛ الصفحة تعرض أداة تنزيل للمستخدم، لكن لم نعثر على API موثقة للاستخدام البرمجي، لذلك لم يُدمج.
+- جُرّبت مكتبة parth-dl==1.2.1 على رابط Reel العام الذي أرسله المستخدم من GitHub Actions دون Cookies أو تسجيل دخول.
+- الاختبارات البرمجية الستة نجحت، لكن الاستخراج الحي فشل بعد محاولات متكررة برد Instagram HTTP 401 Unauthorized.
+- أزيلت مكتبة parth-dl وكودها واختباراتها المؤقتة من فرع الاختبار؛ لم تُترك كاعتماد للمشروع.
+- يبقى InDown هو المسار الاحتياطي الذي سبق إثبات نجاحه على نفس Reel بالفيديو والصوت، مع الحفاظ على معاملات CDN الموقعة.
+- لم يتم نشر أي من هذه التغييرات على Railway أو الإنتاج، ولم يتم دمجها في main.
