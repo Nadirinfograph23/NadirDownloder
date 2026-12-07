@@ -44,7 +44,7 @@ jobs:
               print("media_host:", host)
               if not any(x in host.lower() for x in ("cdninstagram.com", "fbcdn.net")):
                   print("FAIL: unexpected media host")
-                  sys.exit(2)
+                  print("unexpected host; continue to SSS inspection")
               try:
                   r = requests.get(media, headers=headers, stream=True, timeout=90)
                   print("media_status:", r.status_code)
@@ -66,12 +66,12 @@ jobs:
                   print("streams:", ",".join(streams))
                   if probe.returncode == 0 and "video" in streams and "audio" in streams:
                       print("RESULT: PASS video+audio")
-                      sys.exit(0)
+                      print("video and audio streams confirmed")
                   print("RESULT: extracted media is not confirmed video+audio")
-                  sys.exit(3)
+                  print("audio/video stream check did not pass; continue to SSS inspection")
               except Exception as exc:
                   print("media_check_error:", type(exc).__name__, str(exc)[:240])
-                  sys.exit(4)
+                  print("media fetch failed; continue to SSS inspection")
           else:
               print("InDown-first extractor did not return a media link; inspect SSSInstagram next.")
 
