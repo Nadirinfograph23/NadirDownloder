@@ -28,3 +28,13 @@ Branch: `fix/instagram-public-no-cookies-2026-12-07`
 - This is a feature branch only; it is not merged into `main` and has not been deployed.
 - To roll back, restore the three modified Python files from `main`, or close/delete this feature branch.
 - Do not deploy to production or merge to `main` without explicit user approval.
+
+
+## Third-party public downloader fallbacks (2026-12-07)
+- Added an isolated InDown public-form attempt before existing Instagram extractors.
+- Added an isolated PinDown public-form attempt after yt-dlp in Pinterest extraction.
+- Both helpers discover the public HTML form and its field names at runtime rather than hardcoding undocumented field names.
+- Only direct CDN MP4 URLs are accepted (Instagram CDN hosts; Pinterest pinimg.com).
+- No cookies, login, private-download endpoint, or authenticated content is used.
+- Existing extractors remain as fallbacks. Facebook, TikTok, YouTube, and X routing was not intentionally changed.
+- Runtime compatibility and real public-post downloads still require testing in the deployment environment; these additions are not yet confirmed working.
