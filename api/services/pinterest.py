@@ -429,8 +429,8 @@ def _try_pindown(url):
             if response.status_code != 200:
                 continue
             html = response.text.replace('\\/', '/').replace('&amp;', '&').replace('\\u0026', '&')
-            matches = re.findall(r"https?://v\\d+\\.pinimg\\.com/videos/[^\\s\"'<>]+?\\.mp4(?:\\?[^\\s\"'<>]*)?", html, re.I)
-            matches += re.findall(r"https?://[^\\s\"'<>]+\\.mp4(?:\\?[^\\s\"'<>]*)?", html, re.I)
+            matches = re.findall(r"https?://v\d+\.pinimg\.com/videos/[^\s\"'<>]+?\.mp4(?:\?[^\s\"'<>]*)?", html, re.I)
+            matches += re.findall(r"https?://[^\s\"'<>]+\.mp4(?:\?[^\s\"'<>]*)?", html, re.I)
             result, seen = [], set()
             for item in matches:
                 if item not in seen and 'pinimg.com' in item.lower():
