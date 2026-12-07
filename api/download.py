@@ -764,8 +764,8 @@ def extract_video_info(url):
         return extract_youtube(url, cookie_file=cf)
 
     if platform == 'instagram':
-        # Instagram runs in public/no-login mode only. Never pass account cookies.
-        return extract_instagram(url, cookie_file=None)
+        # Instagram runs in public/no-login mode only; the extractor has no cookie support.
+        return extract_instagram(url)
 
     if platform == 'pinterest':
         return extract_pinterest(url, cookie_file=cf)
