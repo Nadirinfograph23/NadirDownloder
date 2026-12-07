@@ -1,0 +1,66 @@
+name: Live Pinterest public-link check
+
+on:
+  push:
+    branches:
+      - "fix/instagram-public-no-cookies-2026-12-07"
+
+jobs:
+  live-pinterest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install downloader dependencies
+        run: python -m pip install requests beautifulsoup4 yt-dlp
+      - name: Test supplied public Pin
+        env:
+          PIN_URL: "https://pin.it/6vjufgYfL"
+        run: |
+          python - <<'PY'
+          import os, sys, requests
+          sys.path.insert(0, "api")
+          from services.pinterest import extract_pinterest
+
+          result = extract_pinterest(os.environ["PIN_URL"])
+          if not result.get("success") or not result.get("links"):
+              print("LIVE_RESULT=FAIL")
+              print("Reason:", result.get("error", "No media links returned"))
+              raise SystemExit(1)
+
+          print("LIVE_RESULT=EXTRACTED")
+          print("Title:", result.get("title", ""))
+          print("Candidate count:", len(result["links"]))
+          first = result["links"][0]
+          print("Format:", first.get("format", "unknown"))
+          print("Quality:", first.get("quality", "unknown"))
+
+          # Verify the first candidate is reachable without exposing its signed URL.
+          try:
+              response = requests.get(
+                  first["url"],
+                  headers={
+                      "User-Agent": "Mozilla/5.0",
+                      "Referer": "https://www.pinterest.com/",
+                      "Range": "bytes=0-1023",
+                  },
+                  stream=True,
+                  timeout=20,
+              )
+              content_type = response.headers.get("Content-Type", "").lower()
+              print("Media HTTP status:", response.status_code)
+              print("Media content type:", content_type or "not provided")
+              if response.status_code not in (200, 206):
+                  raise SystemExit("Extracted media URL is not reachable")
+              if not any(x in content_type for x in ("video", "octet-stream")):
+                  raise SystemExit("Extracted URL did not identify itself as video/binary media")
+              print("LIVE_RESULT=PASS")
+              response.close()
+          except Exception as exc:
+              print("LIVE_RESULT=MEDIA_CHECK_FAILED")
+              print(type(exc).__name__, str(exc))
+              raise
+          PY
