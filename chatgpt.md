@@ -47,4 +47,4 @@ Branch: `fix/instagram-public-no-cookies-2026-12-07`
 - Added `.github/workflows/python-syntax.yml` on this feature branch.
 - GitHub Actions now compiles `api/` and `server.py` with Python 3.12 on pushes and pull requests to this branch.
 - Workflow commit: `f0c206849cc5e6d71fd134e3740e922b385bc10d`.
-- The workflow run has not yet appeared in the GitHub Actions run list at the time of this update; syntax validation is therefore still pending.
+- GitHub Actions run #1 completed successfully: Python 3.12 compiled all files under `api/` and `server.py` without syntax errors. [Run details](https://github.com/Nadirinfograph23/NadirDownloder/actions/runs/47887543389).
