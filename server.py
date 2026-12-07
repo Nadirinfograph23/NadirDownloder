@@ -53,18 +53,21 @@ def _auto_update_ytdlp():
             [sys.executable, '-m', 'yt_dlp', '--update'],
             capture_output=True, text=True, timeout=120,
         )
-        _reload_version()
-        after = yt_dlp.version.__version__
-        if before != after:
-            _ytdlp_update_status.update({'done': True, 'updated': True, 'from': before, 'to': after})
-            print(f'[yt-dlp] Updated  {before} → {after}')
+        if res.returncode == 0:
+            _reload_version()
+            after = yt_dlp.version.__version__
+            if before != after:
+                _ytdlp_update_status.update({'done': True, 'updated': True, 'from': before, 'to': after})
+                print(f'[yt-dlp] Updated  {before} → {after}')
+                return
+            # Exit code 0 and unchanged version means the updater completed
+            # successfully and there was no newer stable release.
+            _ytdlp_update_status.update({'done': True, 'updated': False, 'from': before, 'to': after})
+            print(f'[yt-dlp] Already current ({after})')
             return
-        # Already current — strategy 1 was fine, just no new version
-        _ytdlp_update_status.update({'done': True, 'updated': False, 'from': before, 'to': after})
-        print(f'[yt-dlp] Already current ({after})')
-        return
-    except Exception:
-        pass
+        print(f'[yt-dlp] Built-in updater failed (exit {res.returncode}); trying pip fallback')
+    except Exception as exc:
+        print(f'[yt-dlp] Built-in updater unavailable: {exc}; trying pip fallback')
 
     # Strategy 2: pip install --user (user-level, no system write needed)
     try:
@@ -72,13 +75,16 @@ def _auto_update_ytdlp():
             [sys.executable, '-m', 'pip', 'install', '--user', '-U', '--quiet', 'yt-dlp'],
             capture_output=True, text=True, timeout=120,
         )
+        if res.returncode != 0:
+            detail = (res.stderr or res.stdout or f'exit code {res.returncode}').strip()[-1000:]
+            raise RuntimeError(f'pip update failed ({res.returncode}): {detail}')
         _reload_version()
         after = yt_dlp.version.__version__
         _ytdlp_update_status.update({'done': True, 'updated': before != after, 'from': before, 'to': after})
-        print(f'[yt-dlp] pip --user update: {before} → {after}')
+        print(f'[yt-dlp] pip --user update verified: {before} → {after}')
         return
     except Exception as exc:
-        _ytdlp_update_status.update({'done': True, 'error': str(exc)})
+        _ytdlp_update_status.update({'done': True, 'updated': False, 'from': before, 'error': str(exc)})
         print(f'[yt-dlp] Auto-update failed: {exc}')
 
 threading.Thread(target=_auto_update_ytdlp, daemon=True).start()
