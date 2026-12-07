@@ -75,7 +75,10 @@ def _filter_working_links(links):
         results = list(ex.map(_check, links))
 
     working = [link for ok, link in results if ok]
-    return working
+    # Some CDNs reject HEAD requests even when GET playback works.
+    # Match the main download API's conservative behavior: do not discard
+    # every candidate solely because its HEAD check was inconclusive.
+    return working if working else links
 
 
 def _resolve_short_url(url):
@@ -390,6 +393,75 @@ def _try_api_v3(url):
     return []
 
 
+
+# ── PinDown public form fallback ────────────────────────────────────────────
+def _try_pindown(url):
+    """Discover PinDown's public form dynamically; no Pinterest login is used."""
+    try:
+        session = _requests.Session()
+        session.headers.update({'User-Agent': _UA_DESKTOP})
+        page = session.get('https://pindown.io/fr2', timeout=20)
+        if page.status_code != 200:
+            return []
+        soup = _BS(page.text, 'html.parser')
+        for form in soup.find_all('form'):
+            action = _requests.compat.urljoin(page.url, form.get('action') or page.url)
+            if (_requests.compat.urlparse(action).hostname or '').lower() not in ('pindown.io', 'www.pindown.io'):
+                continue
+            data, candidates = {}, []
+            for field in form.find_all(['input', 'textarea', 'button', 'select']):
+                name = field.get('name')
+                if not name:
+                    continue
+                typ = (field.get('type') or '').lower()
+                if field.name == 'button':
+                    # Named submit buttons are part of normal HTML form submission.
+                    if typ in ('', 'submit', 'button'):
+                        data[name] = field.get('value', field.get_text(strip=True))
+                    continue
+                if field.name == 'select':
+                    selected = field.find('option', selected=True) or field.find('option')
+                    if selected is not None:
+                        data[name] = selected.get('value', selected.get_text(strip=True))
+                    continue
+                if typ == 'hidden':
+                    data[name] = field.get('value', '')
+                elif typ in ('submit', 'button'):
+                    # Include named submit controls; some public forms require them.
+                    data[name] = field.get('value', '')
+                elif typ not in ('checkbox', 'radio', 'file'):
+                    candidates.append((name, field))
+            target = next((x for x in candidates if any(
+                word in (x[0] + ' ' + x[1].get('id', '') + ' ' +
+                         x[1].get('placeholder', '')).lower()
+                for word in ('url', 'link'))), None)
+            if target is None and len(candidates) == 1:
+                target = candidates[0]
+            if target is None:
+                continue
+            data[target[0]] = url
+            headers = {'Referer': page.url, 'Origin': 'https://pindown.io'}
+            method = (form.get('method') or 'get').strip().lower()
+            if method == 'get':
+                response = session.get(action, params=data, headers=headers, timeout=25)
+            else:
+                response = session.post(action, data=data, headers=headers, timeout=25)
+            if response.status_code != 200:
+                continue
+            html = response.text.replace('\\/', '/').replace('&amp;', '&').replace('\\u0026', '&')
+            matches = re.findall(r"https?://v\d+\.pinimg\.com/videos/[^\s\"'<>]+?\.mp4(?:\?[^\s\"'<>]*)?", html, re.I)
+            matches += re.findall(r"https?://[^\s\"'<>]+\.mp4(?:\?[^\s\"'<>]*)?", html, re.I)
+            result, seen = [], set()
+            for item in matches:
+                if item not in seen and 'pinimg.com' in item.lower():
+                    seen.add(item)
+                    result.append({'url': item, 'quality': 'Best Quality', 'format': 'mp4', 'size': ''})
+            if result:
+                return result[:4]
+    except Exception:
+        return []
+    return []
+
 # ── Strategy 4: savepin.app ──────────────────────────────────────────────────
 def _try_savepin(url):
     """Fallback: savepin.app."""
@@ -432,7 +504,7 @@ def _try_savepin(url):
 
 def extract_pinterest(url, cookie_file=None):
     """
-    Main Pinterest extractor. Tries 4 strategies in order.
+    Main Pinterest extractor. Tries yt-dlp, PinDown, page scraping, API, and SavePin.
     Returns dict with success/links/title/thumbnail.
     """
     url = _resolve_short_url(url)
@@ -461,6 +533,16 @@ def extract_pinterest(url, cookie_file=None):
                 }
     except Exception:
         pass
+
+    # PinDown public form fallback
+    links = _try_pindown(url)
+    if links:
+        links = _filter_working_links(links)
+        if links:
+            return {
+                'success': True, 'title': 'Pinterest Video', 'thumbnail': '',
+                'links': links, 'platform': 'pinterest',
+            }
 
     # Strategy 2: direct page scraping
     links = _try_page_scrape(url)

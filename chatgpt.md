@@ -56,3 +56,9 @@ Branch: `fix/facebook-audio-tiktok-photo-mode-2026-12-07`
 - يجب إدخال قيمة السر مباشرة في Railway Variables وعدم إرسالها في المحادثة أو رفعها إلى GitHub. استخدم تصدير Netscape من جلسة Instagram موثوقة، ثم Base64 محلياً قبل إضافته إلى المتغير.
 - لا تغيير في منطق Facebook أو TikTok أو Pinterest أو YouTube.
 - النشر المقصود: خدمة Railway الاختبارية فقط بعد مراجعة التعديل. لا نشر على الإنتاج ولا دمج PR تلقائياً.
+
+
+## Instagram downloader fallback integration test
+- Integrated the public/no-cookie Instagram extractor changes into a temporary test branch based on the active Railway test baseline, preserving the newer Facebook/TikTok changes in `api/proxy.py` and `server.py`.
+- InDown remains first fallback; SSSInstagram is a candidate additional public fallback, pending verification of its actual form/API flow and MP4/audio response.
+- No cookies, login, production deployment, or main-branch merge.

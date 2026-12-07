@@ -6,7 +6,7 @@ Uses the Instagram Downloader RapidAPI service to get a fresh video URL,
 then streams the video bytes directly to the client.
 
 Requires: RAPIDAPI_KEY environment variable
-Fallback: yt-dlp (for public posts when RapidAPI key is absent)
+Fallback: yt-dlp without cookies (public posts only)
 """
 
 from http.server import BaseHTTPRequestHandler
@@ -139,18 +139,7 @@ def _fetch_via_ytdlp(ig_url):
         'http_headers': {'User-Agent': _UA_MOBILE},
     }
 
-    # Use cookies from env if available
-    session_id = os.environ.get('IG_SESSION_ID', '').strip()
-    if session_id:
-        import tempfile
-        cookie_content = '\n'.join([
-            '# Netscape HTTP Cookie File',
-            f'.instagram.com\tTRUE\t/\tTRUE\t9999999999\tsessionid\t{session_id}',
-        ]) + '\n'
-        tf = tempfile.NamedTemporaryFile(mode='w', suffix='.txt', dir='/tmp', delete=False)
-        tf.write(cookie_content)
-        tf.close()
-        opts['cookiefile'] = tf.name
+    # Instagram downloads are intentionally anonymous; no account cookies are used.
 
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(ig_url, download=False)
