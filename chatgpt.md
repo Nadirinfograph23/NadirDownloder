@@ -48,3 +48,12 @@ Branch: `fix/instagram-public-no-cookies-2026-12-07`
 - GitHub Actions now compiles `api/` and `server.py` with Python 3.12 on pushes and pull requests to this branch.
 - Workflow commit: `f0c206849cc5e6d71fd134e3740e922b385bc10d`.
 - GitHub Actions run #1 completed successfully: Python 3.12 compiled all files under `api/` and `server.py` without syntax errors. [Run details](https://github.com/Nadirinfograph23/NadirDownloder/actions/runs/47887543389).
+
+
+## Form parser regression tests (2026-12-07)
+- Both public-form parsers now preserve named HTML submit buttons and selected `select` values in addition to input/textarea fields.
+- Added offline unit tests covering successful mocked InDown and PinDown form parsing, including hidden fields and named submit controls.
+- Added tests proving both parsers reject forms whose action points outside the respective downloader domain.
+- GitHub Actions run #7 passed: dependency installation, all public-form parser unit tests, and Python compile checks completed successfully. [Run details](https://github.com/Nadirinfograph23/NadirDownloder/actions/runs/47888436510).
+- These are mocked parser tests only. They do not submit a real Instagram/Pinterest URL to InDown/PinDown and do not prove live media extraction or audio playback.
+- No production deployment, merge to `main`, or cookie/login access was performed.
