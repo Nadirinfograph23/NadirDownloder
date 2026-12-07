@@ -514,6 +514,16 @@ def extract_pinterest(url, cookie_file=None):
     except Exception:
         pass
 
+    # PinDown public form fallback
+    links = _try_pindown(url)
+    if links:
+        links = _filter_working_links(links)
+        if links:
+            return {
+                'success': True, 'title': 'Pinterest Video', 'thumbnail': '',
+                'links': links, 'platform': 'pinterest',
+            }
+
     # Strategy 2: direct page scraping
     links = _try_page_scrape(url)
     if links:
