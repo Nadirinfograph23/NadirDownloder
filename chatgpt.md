@@ -57,3 +57,9 @@ Branch: `fix/instagram-public-no-cookies-2026-12-07`
 - GitHub Actions run #7 passed: dependency installation, all public-form parser unit tests, and Python compile checks completed successfully. [Run details](https://github.com/Nadirinfograph23/NadirDownloder/actions/runs/47888436510).
 - These are mocked parser tests only. They do not submit a real Instagram/Pinterest URL to InDown/PinDown and do not prove live media extraction or audio playback.
 - No production deployment, merge to `main`, or cookie/login access was performed.
+
+
+## Pull request validation readiness (2026-12-07)
+- Corrected the GitHub Actions pull-request trigger so validation runs when this feature branch is proposed for merge into `main`; push validation remains scoped to this feature branch.
+- The passing unit tests are mocked form-parser regression tests, not end-to-end downloads. A real public Instagram Reel and a real public Pinterest video Pin still need successful extraction and audio/playback verification before merging.
+- The branch has not been merged or deployed. Do not treat a green parser-test workflow as proof that the external downloader sites currently return working media URLs.
