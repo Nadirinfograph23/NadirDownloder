@@ -4,14 +4,13 @@ Instagram download service.
 Strategy:
 1. snapinsta.app scraper — returns actual CDN URLs (no login needed)
 2. instasave.io API fallback
-3. yt-dlp without cookies (fastest, works for some public posts)
-5. Instagram embed page scraping
+3. yt-dlp anonymously (works for some public posts)
+4. Instagram embed page scraping
 
 The returned link URL is a direct CDN URL so the proxy can stream it
 without re-running yt-dlp (which requires login and is blocked by Instagram).
 """
 
-import os
 import re
 import time
 import json
@@ -179,7 +178,7 @@ def _try_instasave(url):
 
 # ── Strategy 3: yt-dlp ───────────────────────────────────────────────────────
 
-def _try_ytdlp(url, cookie_file=None):
+def _try_ytdlp(url):
     """
     Try yt-dlp extraction. Returns (title, thumbnail, cdn_url) on success, or None.
     """
@@ -192,9 +191,6 @@ def _try_ytdlp(url, cookie_file=None):
         'extractor_retries': 2,
         'format': _FORMAT,
     }
-    if cookie_file and os.path.exists(cookie_file):
-        base_opts['cookiefile'] = cookie_file
-
     for ua in [_UA_MOBILE, _UA_DESKTOP]:
         try:
             opts = {**base_opts, 'http_headers': {'User-Agent': ua}}
@@ -293,7 +289,7 @@ def _try_embed_page(url):
 
 # ── Main extractor ────────────────────────────────────────────────────────────
 
-def extract_instagram(url, cookie_file=None):
+def extract_instagram(url):
     """
     Extract Instagram video. Tries multiple strategies to get direct CDN URLs
     so the proxy can stream without re-running yt-dlp.
@@ -319,7 +315,7 @@ def extract_instagram(url, cookie_file=None):
         return _success(links)
 
     # Strategy 3: yt-dlp (direct CDN URL extraction)
-    result = _try_ytdlp(url, cookie_file=None)
+    result = _try_ytdlp(url)
     if result is not None:
         title, thumbnail, cdn_url = result
         if cdn_url:
@@ -328,7 +324,7 @@ def extract_instagram(url, cookie_file=None):
                 title, thumbnail,
             )
 
-    # Strategy 5: embed page scraping
+    # Strategy 4: embed page scraping
     links = _try_embed_page(url)
     if links:
         return _success(links)
@@ -337,7 +333,6 @@ def extract_instagram(url, cookie_file=None):
         'success': False,
         'error': (
             'Could not extract this Instagram video. '
-            'The post may be private or require login. '
-            'Try refreshing or add a cookies/instagram.txt file (Netscape format) to enable private post downloads.'
+            'Only public posts are supported. Private or login-gated posts cannot be downloaded.'
         ),
     }
