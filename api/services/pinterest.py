@@ -75,7 +75,10 @@ def _filter_working_links(links):
         results = list(ex.map(_check, links))
 
     working = [link for ok, link in results if ok]
-    return working
+    # Some CDNs reject HEAD requests even when GET playback works.
+    # Match the main download API's conservative behavior: do not discard
+    # every candidate solely because its HEAD check was inconclusive.
+    return working if working else links
 
 
 def _resolve_short_url(url):
@@ -413,7 +416,10 @@ def _try_pindown(url):
                 typ = (field.get('type') or '').lower()
                 if typ == 'hidden':
                     data[name] = field.get('value', '')
-                elif typ not in ('submit', 'button', 'checkbox', 'radio', 'file'):
+                elif typ in ('submit', 'button'):
+                    # Include named submit controls; some public forms require them.
+                    data[name] = field.get('value', '')
+                elif typ not in ('checkbox', 'radio', 'file'):
                     candidates.append((name, field))
             target = next((x for x in candidates if any(
                 word in (x[0] + ' ' + x[1].get('id', '') + ' ' +
@@ -488,7 +494,7 @@ def _try_savepin(url):
 
 def extract_pinterest(url, cookie_file=None):
     """
-    Main Pinterest extractor. Tries 4 strategies in order.
+    Main Pinterest extractor. Tries yt-dlp, PinDown, page scraping, API, and SavePin.
     Returns dict with success/links/title/thumbnail.
     """
     url = _resolve_short_url(url)
