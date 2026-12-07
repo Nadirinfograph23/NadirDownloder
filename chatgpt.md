@@ -89,3 +89,11 @@ Branch: `fix/facebook-audio-tiktok-photo-mode-2026-12-07`
 - No Instagram cookies or login credentials are used by this route.
 - Added this branch to the existing Python syntax/test workflow; the next push triggers the CI run.
 - Prepared on branch `fix/instagram-proxy-route-2026-12-07`; Railway source switch/deploy is the release step after code and CI checks.
+
+
+## 2026-12-07 — التحقق الصحيح من نتيجة تحديث yt-dlp
+- إصلاح آلية التحديث التلقائي للتحقق من `returncode` لأمر `python -m yt_dlp --update` قبل إعلان أن الإصدار الحالي هو الأحدث.
+- عند فشل أداة التحديث المدمجة، ينتقل النظام إلى مسار `pip install --user -U yt-dlp` الموجود مسبقاً.
+- التحقق من رمز خروج pip قبل إعادة تحميل رقم الإصدار أو تسجيل نجاح التحديث؛ عند الفشل تسجل حالة خطأ واضحة بدلاً من نجاح زائف.
+- لم تتغير مسارات تنزيل YouTube أو Facebook أو TikTok أو Instagram أو Pinterest أو بقية المنصات، ولم تتغير الاعتمادات أو إعدادات موارد Railway.
+- التعديل محفوظ على فرع منفصل للمراجعة والاختبار. لم يتم تغيير مصدر Railway أو تنفيذ نشر؛ لا يتم النشر قبل التأكد من عدم الحاجة إلى ترقية مدفوعة أو موارد إضافية.
