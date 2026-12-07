@@ -87,4 +87,5 @@ Branch: `fix/facebook-audio-tiktok-photo-mode-2026-12-07`
 - Added an Instagram-only route in `server.py`: call `extract_video_info`, accept only HTTPS CDN URLs approved by the existing Instagram domain allowlist, then stream through the existing direct proxy (which also validates the final redirect URL).
 - All non-Instagram platform routing remains unchanged; TikTok, Facebook, Pinterest, Twitter and YouTube retain their existing handlers.
 - No Instagram cookies or login credentials are used by this route.
+- Added this branch to the existing Python syntax/test workflow; the next push triggers the CI run.
 - Prepared on branch `fix/instagram-proxy-route-2026-12-07`; Railway source switch/deploy is the release step after code and CI checks.
