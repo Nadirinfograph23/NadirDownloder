@@ -10,16 +10,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - name: Install media probe
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
       - name: Install Python inspection dependencies
-        run: python -m pip install requests beautifulsoup4
+        run: python -m pip install requests beautifulsoup4 imageio-ffmpeg
       - name: Test public Instagram extraction and inspect SSSInstagram form
         run: |
           python - <<'PY'
-          import os, re, sys, requests, subprocess
+          import os, re, sys, requests, subprocess, imageio_ffmpeg
           from bs4 import BeautifulSoup
 
           target = "https://www.instagram.com/reel/De509VfoWhB/?cnvx=OWRhMGkxMzB0Nzhw"
@@ -60,8 +56,8 @@ jobs:
                           if total > 100 * 1024 * 1024:
                               break
                   print("downloaded_bytes:", total)
-                  probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", path], capture_output=True, text=True, timeout=30)
-                  streams = sorted(set(x.strip() for x in probe.stdout.splitlines() if x.strip()))
+                  probe = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-i", path, "-f", "null", "-"], capture_output=True, text=True, timeout=30)
+                  streams = sorted(x for x, ok in [("video", "Video:" in probe.stderr), ("audio", "Audio:" in probe.stderr)] if ok)
                   print("ffprobe_exit:", probe.returncode)
                   print("streams:", ",".join(streams))
                   if probe.returncode == 0 and "video" in streams and "audio" in streams:
