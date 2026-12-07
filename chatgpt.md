@@ -1,0 +1,29 @@
+# Instagram downloader — public/no-cookie mode
+
+Date: 2026-12-07
+
+## Scope
+- Instagram downloads in Nadir Downloader must use public, no-login extraction only.
+- Do not request, store, configure, or transmit the user's Instagram session cookies.
+- Private/login-gated posts are unsupported and should return a clear error.
+- This change is isolated to Instagram extraction paths.
+
+## Changes on branch
+Branch: `fix/instagram-public-no-cookies-2026-12-07`
+
+- `api/download.py`: Instagram service is called with `cookie_file=None`; Facebook, TikTok, YouTube, Pinterest, and X routing is unchanged.
+- `api/services/instagram.py`: removed the optional Instagram cookie-file fallback; Snapinsta, Instasave, anonymous yt-dlp, and embed scraping remain.
+- `api/ig_download.py`: removed `IG_SESSION_ID` cookie construction from the legacy endpoint; yt-dlp fallback is anonymous.
+- No UVD files, DZ Agent integration, frontend UI, or Vercel settings are changed.
+
+## Verification still required
+- Run Python syntax/import checks and inspect deployment logs.
+- Test a public Instagram Reel and a public Instagram post.
+- Confirm the resulting MP4 contains audio and can be downloaded.
+- Confirm private/login-gated posts fail safely without asking for cookies.
+- Confirm other platform download paths remain unchanged.
+
+## Deployment and rollback
+- This is a feature branch only; it is not merged into `main` and has not been deployed.
+- To roll back, restore the three modified Python files from `main`, or close/delete this feature branch.
+- Do not deploy to production or merge to `main` without explicit user approval.
