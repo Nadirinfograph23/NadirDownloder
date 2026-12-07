@@ -400,7 +400,7 @@ def _try_pindown(url):
     try:
         session = _requests.Session()
         session.headers.update({'User-Agent': _UA_DESKTOP})
-        page = session.get('https://pindown.io/en1', timeout=20)
+        page = session.get('https://pindown.io/fr2', timeout=20)
         if page.status_code != 200:
             return []
         soup = _BS(page.text, 'html.parser')
