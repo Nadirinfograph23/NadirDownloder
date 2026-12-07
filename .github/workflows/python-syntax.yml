@@ -1,0 +1,22 @@
+name: Python syntax check
+
+on:
+  push:
+    branches:
+      - "fix/instagram-public-no-cookies-2026-12-07"
+  pull_request:
+    branches:
+      - "fix/instagram-public-no-cookies-2026-12-07"
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Python files
+        run: python -m compileall -q api server.py
