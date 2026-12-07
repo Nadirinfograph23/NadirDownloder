@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - "main"
+      - "fix/facebook-audio-tiktok-photo-mode-2026-12-07"
 
 jobs:
   compile:
