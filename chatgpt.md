@@ -37,3 +37,11 @@ Branch: `fix/facebook-audio-tiktok-photo-mode-2026-12-07`
 - هذه الإضافة لا تضمن تنزيل المنشورات الخاصة أو المحتوى الذي يتطلب تسجيل دخول. ملف cookies غير موجود في آخر تقرير حالة الخدمة، لذلك قد تفشل بعض منشورات Instagram المحمية أو المقيدة.
 - التعديل محفوظ على فرع `fix/facebook-audio-tiktok-photo-mode-2026-12-07` ضمن PR #19؛ لم يُنشر هذا التحديث الأخير إلى Railway بعد. يجب إعادة نشر خدمة الاختبار بعد نجاح فحوص PR، ثم اختبار رابط Reel عام ورابط Pinterest Pin فيديو.
 - لا تغيير في Facebook الذي ثبت نجاح الصوت فيه، ولا في TikTok أو YouTube.
+
+
+### تحديث التحقق — 2026-12-07
+
+- نُشر commit فرع الاختبار الذي يتضمن إضافة Instagram وPinterest إلى `YTDLP_PLATFORMS` على خدمة Railway الاختبارية المعزولة فقط.
+- Railway deployment: `4d4bdc4b-0dc5-4144-a649-72babc58f33c` — الحالة النهائية `SUCCESS`. سجل النشر يثبت نجاح Healthcheck على `/api/status` بعد إعادة المحاولة الأولى.
+- الخدمة: `nadir-downloader-test`، البيئة: `test`، والفرع: `fix/facebook-audio-tiktok-photo-mode-2026-12-07`. لا تغيير على أي خدمة إنتاج أو على موقع DZ Agent.
+- ما زال يلزم اختبار تنزيل فعلي لرابط Instagram Reel عام ورابط Pinterest Pin فيديو. نجاح Healthcheck يثبت تشغيل الخدمة فقط ولا يثبت نجاح مستخرج كل منصة.
