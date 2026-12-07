@@ -358,6 +358,63 @@ def _try_indown(url):
         return []
     return []
 
+
+# ── Open-source parth-dl fallback (no cookies/login/API key) ───────────────────
+def _try_parth_dl(url):
+    """
+    Use parth-dl as an independent extractor for public Instagram media.
+    Return only short-lived Instagram CDN URLs that include audio.
+    """
+    try:
+        from parth_dl import InstagramDownloader
+
+        downloader = InstagramDownloader(
+            verbose=False,
+            rate_limit=True,
+            quiet=True,
+            overwrite=False,
+        )
+        info = downloader.get_info(url) or {}
+        links = []
+        for entry in (info.get('entries') or []):
+            if entry.get('kind') != 'video':
+                continue
+            formats = [
+                item for item in (entry.get('formats') or [])
+                if item.get('has_audio') is True and item.get('url')
+            ]
+            # Prefer the largest available rendition that already contains audio.
+            if not formats:
+                continue
+            selected = max(
+                formats,
+                key=lambda item: (
+                    (item.get('width') or 0) * (item.get('height') or 0),
+                    item.get('height') or 0,
+                ),
+            )
+            media_url = selected.get('url', '')
+            parsed = _requests.compat.urlparse(media_url)
+            host = (parsed.hostname or '').lower()
+            if parsed.scheme != 'https' or not (
+                host.endswith('cdninstagram.com') or host.endswith('fbcdn.net')
+            ):
+                continue
+            height = selected.get('height')
+            links.append({
+                'url': media_url,
+                'quality': f'{height}p' if height else 'Best Quality',
+                'format': 'mp4',
+                'size': '',
+            })
+        if links:
+            return links[:3], info.get('title', ''), info.get('thumbnail', '') or ''
+    except Exception:
+        # Keep the rest of the existing fallback chain available on any failure.
+        pass
+    return [], '', ''
+
+
 # ── Main extractor ────────────────────────────────────────────────────────────
 
 def extract_instagram(url):
@@ -380,17 +437,22 @@ def extract_instagram(url):
     if links:
         return _success(links)
 
-    # Strategy 2: snapinsta (most reliable for public posts)
+    # Strategy 2: parth-dl open-source fallback (public media, no cookies)
+    links, title, thumbnail = _try_parth_dl(url)
+    if links:
+        return _success(links, title, thumbnail)
+
+    # Strategy 3: snapinsta (most reliable for public posts)
     links = _try_snapinsta(url)
     if links:
         return _success(links)
 
-    # Strategy 3: instasave.io fallback
+    # Strategy 4: instasave.io fallback
     links = _try_instasave(url)
     if links:
         return _success(links)
 
-    # Strategy 4: yt-dlp (direct CDN URL extraction)
+    # Strategy 5: yt-dlp (direct CDN URL extraction)
     result = _try_ytdlp(url)
     if result is not None:
         title, thumbnail, cdn_url = result
@@ -400,7 +462,7 @@ def extract_instagram(url):
                 title, thumbnail,
             )
 
-    # Strategy 5: embed page scraping
+    # Strategy 6: embed page scraping
     links = _try_embed_page(url)
     if links:
         return _success(links)
