@@ -62,3 +62,13 @@ Branch: `fix/facebook-audio-tiktok-photo-mode-2026-12-07`
 - Integrated the public/no-cookie Instagram extractor changes into a temporary test branch based on the active Railway test baseline, preserving the newer Facebook/TikTok changes in `api/proxy.py` and `server.py`.
 - InDown remains first fallback; SSSInstagram is a candidate additional public fallback, pending verification of its actual form/API flow and MP4/audio response.
 - No cookies, login, production deployment, or main-branch merge.
+
+
+## 2026-12-07 — Live public Instagram Reel verification
+- Tested the user's public Reel URL against the isolated Railway test service using the anonymous/no-cookie route.
+- First live attempt returned three CDN candidates, but the first media request returned HTTP 403. Root cause: the Instagram CDN URL regex excluded ampersands and could truncate signed query parameters.
+- Fixed the CDN URL pattern to preserve ampersands and signed query parameters in commit `da385a29f924c8cbb0168c5b250e9a51678eed4c`.
+- Retest passed: API returned HTTP 200 and three links; selected CDN URL returned HTTP 200 with `video/mp4`; downloaded 2,976,664 bytes; FFprobe confirmed both video and audio streams.
+- SSSInstagram page returned HTTP 200, but its HTML response exposed no static form or external script tags to the simple form inspector. It was not integrated because InDown succeeded after the URL parsing fix.
+- Restored the existing Railway test service to its exact prior source: branch `fix/facebook-audio-tiktok-photo-mode-2026-12-07`, pinned commit `1aaf9c213ab9ffac180e648bf93d48e310bb8fd9`; restore deployment reached SUCCESS and healthcheck passed.
+- No production service, `main` branch, DZ Agent integration, or user Instagram cookies were changed.
