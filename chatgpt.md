@@ -80,3 +80,11 @@ Branch: `fix/facebook-audio-tiktok-photo-mode-2026-12-07`
 - أزيلت مكتبة parth-dl وكودها واختباراتها المؤقتة من فرع الاختبار؛ لم تُترك كاعتماد للمشروع.
 - يبقى InDown هو المسار الاحتياطي الذي سبق إثبات نجاحه على نفس Reel بالفيديو والصوت، مع الحفاظ على معاملات CDN الموقعة.
 - لم يتم نشر أي من هذه التغييرات على Railway أو الإنتاج، ولم يتم دمجها في main.
+
+
+## 2026-12-07 — Instagram live proxy routing fix
+- Root cause: the Cloudflare Worker calls Railway `/api/proxy`; that route sent Instagram directly to yt-dlp, bypassing the verified public/no-cookie InDown/Snapinsta/Instasave extractor used by `extract_video_info`.
+- Added an Instagram-only route in `server.py`: call `extract_video_info`, accept only HTTPS CDN URLs approved by the existing Instagram domain allowlist, then stream through the existing direct proxy (which also validates the final redirect URL).
+- All non-Instagram platform routing remains unchanged; TikTok, Facebook, Pinterest, Twitter and YouTube retain their existing handlers.
+- No Instagram cookies or login credentials are used by this route.
+- Prepared on branch `fix/instagram-proxy-route-2026-12-07`; Railway source switch/deploy is the release step after code and CI checks.
