@@ -2,17 +2,16 @@
 Instagram download service.
 
 Strategy:
-1. snapinsta.app scraper — returns actual CDN URLs (no login needed)
-2. instasave.io API fallback
-3. yt-dlp without cookies (fastest, works for some public posts)
-4. yt-dlp with cookies (if cookies/instagram.txt exists)
+1. InDown public form fallback (no cookies/login)
+2. snapinsta.app scraper — returns actual CDN URLs (no login needed)
+3. instasave.io API fallback
+4. yt-dlp anonymously (works for some public posts)
 5. Instagram embed page scraping
 
 The returned link URL is a direct CDN URL so the proxy can stream it
 without re-running yt-dlp (which requires login and is blocked by Instagram).
 """
 
-import os
 import re
 import time
 import json
@@ -43,7 +42,7 @@ def _get_shortcode(url):
     return m.group(1) if m else None
 
 
-# ── Strategy 1: snapinsta.app ────────────────────────────────────────────────
+# ── Strategy 2: snapinsta.app ────────────────────────────────────────────────
 
 def _try_snapinsta(url):
     """
@@ -128,7 +127,7 @@ def _try_snapinsta(url):
         return []
 
 
-# ── Strategy 2: instasave.io ─────────────────────────────────────────────────
+# ── Strategy 3: instasave.io ─────────────────────────────────────────────────
 
 def _try_instasave(url):
     """
@@ -178,9 +177,9 @@ def _try_instasave(url):
         return []
 
 
-# ── Strategy 3: yt-dlp ───────────────────────────────────────────────────────
+# ── Strategy 4: yt-dlp ───────────────────────────────────────────────────────
 
-def _try_ytdlp(url, cookie_file=None):
+def _try_ytdlp(url):
     """
     Try yt-dlp extraction. Returns (title, thumbnail, cdn_url) on success, or None.
     """
@@ -193,9 +192,6 @@ def _try_ytdlp(url, cookie_file=None):
         'extractor_retries': 2,
         'format': _FORMAT,
     }
-    if cookie_file and os.path.exists(cookie_file):
-        base_opts['cookiefile'] = cookie_file
-
     for ua in [_UA_MOBILE, _UA_DESKTOP]:
         try:
             opts = {**base_opts, 'http_headers': {'User-Agent': ua}}
@@ -228,7 +224,7 @@ def _try_ytdlp(url, cookie_file=None):
     return None
 
 
-# ── Strategy 4: embed page ───────────────────────────────────────────────────
+# ── Strategy 5: embed page ───────────────────────────────────────────────────
 
 def _try_embed_page(url):
     """
@@ -292,9 +288,79 @@ def _try_embed_page(url):
     return []
 
 
+
+# ── Public InDown fallback (no cookies/login) ────────────────────────────────
+def _try_indown(url):
+    """Discover InDown's public form dynamically; never use private/session endpoints."""
+    try:
+        from bs4 import BeautifulSoup
+        session = _requests.Session()
+        session.headers.update({'User-Agent': _UA_DESKTOP})
+        page = session.get('https://indown.io/fr4', timeout=20)
+        if page.status_code != 200:
+            return []
+        soup = BeautifulSoup(page.text, 'html.parser')
+        for form in soup.find_all('form'):
+            action = _requests.compat.urljoin(page.url, form.get('action') or page.url)
+            if (_requests.compat.urlparse(action).hostname or '').lower() not in ('indown.io', 'www.indown.io'):
+                continue
+            data, candidates = {}, []
+            for field in form.find_all(['input', 'textarea', 'button', 'select']):
+                name = field.get('name')
+                if not name:
+                    continue
+                typ = (field.get('type') or '').lower()
+                if field.name == 'button':
+                    # Named submit buttons are part of normal HTML form submission.
+                    if typ in ('', 'submit', 'button'):
+                        data[name] = field.get('value', field.get_text(strip=True))
+                    continue
+                if field.name == 'select':
+                    selected = field.find('option', selected=True) or field.find('option')
+                    if selected is not None:
+                        data[name] = selected.get('value', selected.get_text(strip=True))
+                    continue
+                if typ == 'hidden':
+                    data[name] = field.get('value', '')
+                elif typ in ('submit', 'button'):
+                    # Include named submit controls; some public forms require them.
+                    data[name] = field.get('value', '')
+                elif typ not in ('checkbox', 'radio', 'file'):
+                    candidates.append((name, field))
+            target = next((x for x in candidates if any(
+                word in (x[0] + ' ' + x[1].get('id', '') + ' ' +
+                         x[1].get('placeholder', '')).lower()
+                for word in ('url', 'link'))), None)
+            if target is None and len(candidates) == 1:
+                target = candidates[0]
+            if target is None:
+                continue
+            data[target[0]] = url
+            headers = {'Referer': page.url, 'Origin': 'https://indown.io'}
+            method = (form.get('method') or 'get').strip().lower()
+            if method == 'get':
+                response = session.get(action, params=data, headers=headers, timeout=25)
+            else:
+                response = session.post(action, data=data, headers=headers, timeout=25)
+            if response.status_code != 200:
+                continue
+            html = response.text.replace('\\/', '/').replace('&amp;', '&').replace('\\u0026', '&')
+            matches = _CDN_RE.findall(html)
+            matches += re.findall(r"https?://[^\s\"'<>]+\.mp4(?:\?[^\s\"'<>]*)?", html, re.I)
+            result, seen = [], set()
+            for item in matches:
+                if item not in seen and any(host in item.lower() for host in ('cdninstagram', 'fbcdn')):
+                    seen.add(item)
+                    result.append({'url': item, 'quality': 'Best Quality', 'format': 'mp4', 'size': ''})
+            if result:
+                return result[:3]
+    except Exception:
+        return []
+    return []
+
 # ── Main extractor ────────────────────────────────────────────────────────────
 
-def extract_instagram(url, cookie_file=None):
+def extract_instagram(url):
     """
     Extract Instagram video. Tries multiple strategies to get direct CDN URLs
     so the proxy can stream without re-running yt-dlp.
@@ -309,18 +375,23 @@ def extract_instagram(url, cookie_file=None):
             'links': links,
         }
 
-    # Strategy 1: snapinsta (most reliable for public posts)
+    # Strategy 1: InDown public form (no cookies)
+    links = _try_indown(url)
+    if links:
+        return _success(links)
+
+    # Strategy 2: snapinsta (most reliable for public posts)
     links = _try_snapinsta(url)
     if links:
         return _success(links)
 
-    # Strategy 2: instasave.io fallback
+    # Strategy 3: instasave.io fallback
     links = _try_instasave(url)
     if links:
         return _success(links)
 
-    # Strategy 3: yt-dlp (direct CDN URL extraction)
-    result = _try_ytdlp(url, cookie_file=None)
+    # Strategy 4: yt-dlp (direct CDN URL extraction)
+    result = _try_ytdlp(url)
     if result is not None:
         title, thumbnail, cdn_url = result
         if cdn_url:
@@ -328,17 +399,6 @@ def extract_instagram(url, cookie_file=None):
                 [{'url': cdn_url, 'quality': 'Best Quality', 'format': 'mp4', 'size': ''}],
                 title, thumbnail,
             )
-
-    # Strategy 4: yt-dlp with cookies
-    if cookie_file and os.path.exists(cookie_file):
-        result = _try_ytdlp(url, cookie_file=cookie_file)
-        if result is not None:
-            title, thumbnail, cdn_url = result
-            if cdn_url:
-                return _success(
-                    [{'url': cdn_url, 'quality': 'Best Quality', 'format': 'mp4', 'size': ''}],
-                    title, thumbnail,
-                )
 
     # Strategy 5: embed page scraping
     links = _try_embed_page(url)
@@ -349,7 +409,6 @@ def extract_instagram(url, cookie_file=None):
         'success': False,
         'error': (
             'Could not extract this Instagram video. '
-            'The post may be private or require login. '
-            'Try refreshing or add a cookies/instagram.txt file (Netscape format) to enable private post downloads.'
+            'Only public posts are supported. Private or login-gated posts cannot be downloaded.'
         ),
     }
