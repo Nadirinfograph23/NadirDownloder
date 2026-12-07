@@ -31,10 +31,11 @@ Branch: `fix/instagram-public-no-cookies-2026-12-07`
 
 
 ## Third-party public downloader fallbacks (2026-12-07)
-- Added an isolated InDown public-form attempt before existing Instagram extractors.
-- Added an isolated PinDown public-form attempt after yt-dlp and before direct-page scraping in Pinterest extraction.
+- Added an isolated InDown public-form attempt before existing Instagram extractors. The helper now respects the form's declared GET/POST method and validates the action hostname.
+- Added an isolated PinDown public-form attempt after yt-dlp and before direct-page scraping in Pinterest extraction. The helper now respects the form's declared GET/POST method and validates the action hostname.
 - Both helpers discover the public HTML form and its field names at runtime rather than hardcoding undocumented field names.
 - Only direct CDN MP4 URLs are accepted (Instagram CDN hosts; Pinterest pinimg.com).
 - No cookies, login, private-download endpoint, or authenticated content is used.
 - Existing extractors remain as fallbacks. Facebook, TikTok, YouTube, and X routing was not intentionally changed.
-- GitHub push workflow runs were not found for the latest commit; Python syntax checks and real public-post download tests remain outstanding. These additions are not yet confirmed working.
+- The live PinDown page exposes a public Pinterest URL input and download action, but the actual form submission protocol and returned media were not verified here. InDown could not be inspected through the available page reader.
+- GitHub push workflow runs were not found for the latest commits. Python syntax checks and real public-post download tests remain outstanding. These additions are not yet confirmed working.
