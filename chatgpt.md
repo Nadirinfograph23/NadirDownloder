@@ -63,3 +63,11 @@ Branch: `fix/instagram-public-no-cookies-2026-12-07`
 - Corrected the GitHub Actions pull-request trigger so validation runs when this feature branch is proposed for merge into `main`; push validation remains scoped to this feature branch.
 - The passing unit tests are mocked form-parser regression tests, not end-to-end downloads. A real public Instagram Reel and a real public Pinterest video Pin still need successful extraction and audio/playback verification before merging.
 - The branch has not been merged or deployed. Do not treat a green parser-test workflow as proof that the external downloader sites currently return working media URLs.
+
+
+## Supplied Pinterest link test attempt (2026-12-07)
+- User supplied public short link: `https://pin.it/6vjufgYfL`.
+- Attempted a temporary GitHub Actions live extraction and media-response check. The workflow-run API did not report a run for the test commits, so no live extraction result could be observed.
+- The short-link page was also inaccessible to the available web inspection tool. This is not evidence that the Pin itself is unavailable.
+- Removed the temporary live-test workflow and restored the routine CI workflow; no persistent live test tied to this user's URL remains.
+- The supplied Pin is still unverified end-to-end. Do not merge until the extractor returns a working media URL and its response is confirmed as video/binary media.
