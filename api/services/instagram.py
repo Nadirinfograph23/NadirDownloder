@@ -375,12 +375,12 @@ def extract_instagram(url):
     if links:
         return _success(links)
 
-    # Strategy 2: instasave.io fallback
+    # Strategy 3: instasave.io fallback
     links = _try_instasave(url)
     if links:
         return _success(links)
 
-    # Strategy 3: yt-dlp (direct CDN URL extraction)
+    # Strategy 4: yt-dlp (direct CDN URL extraction)
     result = _try_ytdlp(url)
     if result is not None:
         title, thumbnail, cdn_url = result
@@ -390,7 +390,7 @@ def extract_instagram(url):
                 title, thumbnail,
             )
 
-    # Strategy 4: embed page scraping
+    # Strategy 5: embed page scraping
     links = _try_embed_page(url)
     if links:
         return _success(links)
