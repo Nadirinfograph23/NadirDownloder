@@ -72,3 +72,11 @@ Branch: `fix/facebook-audio-tiktok-photo-mode-2026-12-07`
 - SSSInstagram page returned HTTP 200, but its HTML response exposed no static form or external script tags to the simple form inspector. It was not integrated because InDown succeeded after the URL parsing fix.
 - Restored the existing Railway test service to its exact prior source: branch `fix/facebook-audio-tiktok-photo-mode-2026-12-07`, pinned commit `1aaf9c213ab9ffac180e648bf93d48e310bb8fd9`; restore deployment reached SUCCESS and healthcheck passed.
 - No production service, `main` branch, DZ Agent integration, or user Instagram cookies were changed.
+
+## 2026-12-07 — إضافة parth-dl كخيار احتياطي مستقل لـ Instagram
+- أضيفت المكتبة المفتوحة parth-dl==1.2.1 إلى requirements.txt دون تغيير اعتمادات المنصات الأخرى.
+- أضيفت الدالة _try_parth_dl كخيار احتياطي بعد InDown، وتقرأ بيانات المنشورات العامة دون Cookies أو تسجيل دخول أو API key.
+- لا تُقبل إلا روابط HTTPS من نطاقات Instagram CDN، وتُفضّل صيغة الفيديو التي تؤكد has_audio=True مع الحفاظ على معاملات الرابط الموقّع.
+- أضيفت اختبارات mocked لاختيار صيغة الفيديو ذات الصوت ورفض روابط CDN الخارجية.
+- هذه التغييرات على فرع الاختبار فقط؛ لم تُنشر إلى Railway ولم تُدمج في main أو الإنتاج. لم يُجرَ بعد اختبار حي لـ parth-dl على Reel المستخدم.
+- ReelsDl لم يُدمج: صفحة الموقع تشرح واجهة الاستخدام، لكن لم نعثر على API موثقة للاستخدام البرمجي؛ لا نريد تخمين endpoint.
