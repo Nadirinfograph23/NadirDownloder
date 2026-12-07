@@ -89,12 +89,35 @@ threading.Thread(target=_auto_update_ytdlp, daemon=True).start()
 @app.route('/api/status')
 def api_status():
     import os as _os
+    import shutil as _shutil
+    import subprocess as _subprocess
     cookie_dir = _os.path.join(_os.path.dirname(__file__), 'cookies')
     cookie_files = [f for f in _os.listdir(cookie_dir) if f.endswith('.txt') and f != 'README.txt'] if _os.path.isdir(cookie_dir) else []
+    instagram_cookie_secret_configured = bool(
+        _os.environ.get('INSTAGRAM_COOKIES_BASE64', '').strip()
+        or _os.environ.get('INSTAGRAM_COOKIES', '').strip()
+    )
+    if instagram_cookie_secret_configured:
+        cookie_files.append('instagram (Railway secret configured)')
+    ffmpeg_path = _shutil.which('ffmpeg')
+    ffmpeg_version = None
+    if ffmpeg_path:
+        try:
+            version_check = _subprocess.run(
+                [ffmpeg_path, '-version'], capture_output=True, text=True, timeout=5
+            )
+            if version_check.returncode == 0 and version_check.stdout:
+                ffmpeg_version = version_check.stdout.splitlines()[0]
+        except Exception:
+            pass
     payload = {
         'ytdlp_version': yt_dlp.version.__version__,
         'ytdlp_update': _ytdlp_update_status,
         'cookie_files_loaded': cookie_files,
+        'instagram_cookie_secret_configured': instagram_cookie_secret_configured,
+        'ffmpeg_available': bool(ffmpeg_path and ffmpeg_version),
+        'ffmpeg_version': ffmpeg_version,
+        'ffprobe_available': bool(_shutil.which('ffprobe')),
     }
     resp = Response(json.dumps(payload), content_type='application/json')
     resp.headers['Access-Control-Allow-Origin'] = '*'
@@ -209,7 +232,12 @@ def _ytdlp_download(video_url, platform, format_id, disposition, fmt):
 
     except yt_dlp.utils.DownloadError as e:
         _cleanup(tmp_path)
-        return _json_error(502, f'Download failed: {e}')
+        error_text = str(e)
+        # TikTok Photo Mode is an image carousel, not a video URL supported by this route.
+        # Return a clear client error instead of an opaque upstream 502.
+        if platform == 'tiktok' and '/photo/' in error_text.lower():
+            return _json_error(422, 'هذا منشور صور من TikTok وليس فيديو. تنزيل منشورات الصور غير مدعوم حاليًا.')
+        return _json_error(502, f'Download failed: {error_text}')
     except Exception as e:
         _cleanup(tmp_path)
         return _json_error(502, f'Failed to download video: {e}')
