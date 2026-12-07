@@ -11,6 +11,8 @@ from urllib.parse import urlparse, parse_qs
 import re
 import os
 import tempfile
+import base64
+import threading
 import yt_dlp
 import requests as _req
 
@@ -160,7 +162,51 @@ def _sanitise_filename(name):
 _COOKIE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'cookies')
 
 
+_ENV_COOKIE_PATHS = {}
+_ENV_COOKIE_LOCK = threading.Lock()
+
+
 def _cookie_file(platform):
+    """
+    Resolve a Netscape-format cookie file. For Instagram, a Railway secret can
+    provide the export without committing credentials to the repository.
+    Preferred secret: INSTAGRAM_COOKIES_BASE64 (base64-encoded Netscape file).
+    Alternative: INSTAGRAM_COOKIES (raw multiline Netscape file).
+    """
+    if platform == 'instagram':
+        encoded = os.environ.get('INSTAGRAM_COOKIES_BASE64', '').strip()
+        raw = os.environ.get('INSTAGRAM_COOKIES', '')
+        if encoded or raw:
+            with _ENV_COOKIE_LOCK:
+                cached = _ENV_COOKIE_PATHS.get(platform)
+                if cached and os.path.isfile(cached):
+                    return cached
+                try:
+                    content = base64.b64decode(encoded, validate=True) if encoded else raw.encode('utf-8')
+                    text = content.decode('utf-8-sig')
+                except Exception:
+                    raise ValueError('Instagram cookie secret is not valid base64/UTF-8 Netscape cookie data')
+                lines = [line for line in text.splitlines() if line and not line.startswith('#')]
+                valid_rows = [
+                    line for line in lines
+                    if len(line.split('\\t')) >= 7
+                    and 'instagram.com' in line.split('\\t', 1)[0].lower()
+                ]
+                if not valid_rows:
+                    raise ValueError('Instagram cookie secret must be a Netscape-format export containing Instagram cookies')
+                fd, path = tempfile.mkstemp(prefix='nadir-instagram-cookies-', suffix='.txt', dir='/tmp')
+                try:
+                    os.fchmod(fd, 0o600)
+                    with os.fdopen(fd, 'w', encoding='utf-8', newline='\\n') as cookie_file:
+                        cookie_file.write(text.rstrip() + '\\n')
+                    _ENV_COOKIE_PATHS[platform] = path
+                    return path
+                except Exception:
+                    try:
+                        os.unlink(path)
+                    except Exception:
+                        pass
+                    raise
     path = os.path.join(_COOKIE_DIR, f'{platform}.txt')
     return path if os.path.isfile(path) else None
 
