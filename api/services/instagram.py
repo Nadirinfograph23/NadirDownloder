@@ -33,7 +33,7 @@ _FORMAT = 'best[ext=mp4]/bestvideo[ext=mp4]+bestaudio[ext=m4a]/best'
 _MAX_RETRIES = 2
 
 _CDN_RE = re.compile(
-    r'https://[^\s"\'<>&]+(?:cdninstagram\.com|fbcdn\.net)[^\s"\'<>&]*\.mp4[^\s"\'<>&]*'
+    r'https://[^\s"\'<>]+(?:cdninstagram\.com|fbcdn\.net)[^\s"\'<>]*\.mp4[^\s"\'<>]*'
 )
 
 
