@@ -2,10 +2,11 @@
 Instagram download service.
 
 Strategy:
-1. snapinsta.app scraper — returns actual CDN URLs (no login needed)
-2. instasave.io API fallback
-3. yt-dlp anonymously (works for some public posts)
-4. Instagram embed page scraping
+1. InDown public form fallback (no cookies/login)
+2. snapinsta.app scraper — returns actual CDN URLs (no login needed)
+3. instasave.io API fallback
+4. yt-dlp anonymously (works for some public posts)
+5. Instagram embed page scraping
 
 The returned link URL is a direct CDN URL so the proxy can stream it
 without re-running yt-dlp (which requires login and is blocked by Instagram).
@@ -41,7 +42,7 @@ def _get_shortcode(url):
     return m.group(1) if m else None
 
 
-# ── Strategy 1: snapinsta.app ────────────────────────────────────────────────
+# ── Strategy 2: snapinsta.app ────────────────────────────────────────────────
 
 def _try_snapinsta(url):
     """
@@ -126,7 +127,7 @@ def _try_snapinsta(url):
         return []
 
 
-# ── Strategy 2: instasave.io ─────────────────────────────────────────────────
+# ── Strategy 3: instasave.io ─────────────────────────────────────────────────
 
 def _try_instasave(url):
     """
@@ -176,7 +177,7 @@ def _try_instasave(url):
         return []
 
 
-# ── Strategy 3: yt-dlp ───────────────────────────────────────────────────────
+# ── Strategy 4: yt-dlp ───────────────────────────────────────────────────────
 
 def _try_ytdlp(url):
     """
@@ -223,7 +224,7 @@ def _try_ytdlp(url):
     return None
 
 
-# ── Strategy 4: embed page ───────────────────────────────────────────────────
+# ── Strategy 5: embed page ───────────────────────────────────────────────────
 
 def _try_embed_page(url):
     """
@@ -301,7 +302,7 @@ def _try_indown(url):
         soup = BeautifulSoup(page.text, 'html.parser')
         for form in soup.find_all('form'):
             action = _requests.compat.urljoin(page.url, form.get('action') or page.url)
-            if 'indown.io' not in action.lower():
+            if (_requests.compat.urlparse(action).hostname or '').lower() not in ('indown.io', 'www.indown.io'):
                 continue
             data, candidates = {}, []
             for field in form.find_all(['input', 'textarea']):
@@ -322,8 +323,12 @@ def _try_indown(url):
             if target is None:
                 continue
             data[target[0]] = url
-            response = session.post(action, data=data,
-                headers={'Referer': page.url, 'Origin': 'https://indown.io'}, timeout=25)
+            headers = {'Referer': page.url, 'Origin': 'https://indown.io'}
+            method = (form.get('method') or 'get').strip().lower()
+            if method == 'get':
+                response = session.get(action, params=data, headers=headers, timeout=25)
+            else:
+                response = session.post(action, data=data, headers=headers, timeout=25)
             if response.status_code != 200:
                 continue
             html = response.text.replace('\\/', '/').replace('&amp;', '&').replace('\\u0026', '&')
