@@ -5,7 +5,6 @@ Strategy:
 1. snapinsta.app scraper — returns actual CDN URLs (no login needed)
 2. instasave.io API fallback
 3. yt-dlp without cookies (fastest, works for some public posts)
-4. yt-dlp with cookies (if cookies/instagram.txt exists)
 5. Instagram embed page scraping
 
 The returned link URL is a direct CDN URL so the proxy can stream it
@@ -328,17 +327,6 @@ def extract_instagram(url, cookie_file=None):
                 [{'url': cdn_url, 'quality': 'Best Quality', 'format': 'mp4', 'size': ''}],
                 title, thumbnail,
             )
-
-    # Strategy 4: yt-dlp with cookies
-    if cookie_file and os.path.exists(cookie_file):
-        result = _try_ytdlp(url, cookie_file=cookie_file)
-        if result is not None:
-            title, thumbnail, cdn_url = result
-            if cdn_url:
-                return _success(
-                    [{'url': cdn_url, 'quality': 'Best Quality', 'format': 'mp4', 'size': ''}],
-                    title, thumbnail,
-                )
 
     # Strategy 5: embed page scraping
     links = _try_embed_page(url)
