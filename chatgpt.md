@@ -20,3 +20,11 @@ Branch: `fix/facebook-audio-tiktok-photo-mode-2026-12-07`
 ### Rollback
 - Revert the commits on this branch / PR to restore the prior CDN redirect path.
 - Do not alter the YouTube downloader or its routing during rollback.
+
+
+## 2026-12-07 — تشخيص دمج صوت Facebook
+
+- إضافة حقول تشخيص غير مؤثرة في التنزيل إلى `/api/status`: `ffmpeg_available` و`ffmpeg_version` و`ffprobe_available`.
+- الهدف: التحقق من وجود FFmpeg فعليًا داخل صورة Railway قبل اعتبار دمج صوت/فيديو Facebook جاهزًا.
+- مسار Facebook في `yt-dlp` يطلب أفضل فيديو + أفضل صوت، مع `merge_output_format=mp4`; يلزم اختبار فعلي لملف Facebook للتأكد من وجود مسار صوت داخل الناتج.
+- لم يتم نشر الفرع أو تغيير الخدمة الحية. الخدمة الحالية على Railway لا تزال تعرض آخر نشر من فرع اختبار YouTube، وليس فرع إصلاح Facebook هذا.
