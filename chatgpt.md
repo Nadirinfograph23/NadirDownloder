@@ -45,3 +45,14 @@ Branch: `fix/facebook-audio-tiktok-photo-mode-2026-12-07`
 - Railway deployment: `4d4bdc4b-0dc5-4144-a649-72babc58f33c` — الحالة النهائية `SUCCESS`. سجل النشر يثبت نجاح Healthcheck على `/api/status` بعد إعادة المحاولة الأولى.
 - الخدمة: `nadir-downloader-test`، البيئة: `test`، والفرع: `fix/facebook-audio-tiktok-photo-mode-2026-12-07`. لا تغيير على أي خدمة إنتاج أو على موقع DZ Agent.
 - ما زال يلزم اختبار تنزيل فعلي لرابط Instagram Reel عام ورابط Pinterest Pin فيديو. نجاح Healthcheck يثبت تشغيل الخدمة فقط ولا يثبت نجاح مستخرج كل منصة.
+
+
+## 2026-12-07 — Instagram cookies عبر Railway Secret (اختبار معزول)
+
+- أضيف دعم اختياري لقراءة Cookies بصيغة Netscape من متغير Railway السري `INSTAGRAM_COOKIES_BASE64`، أو `INSTAGRAM_COOKIES` متعدد الأسطر كبديل.
+- تُكتب النسخة المؤقتة داخل `/tmp` بصلاحيات مقيدة (`0600`) ولا تُحفظ في Git أو في ملفات المشروع. لا تُطبع قيمة السر في السجلات أو في استجابة الحالة.
+- عند عدم ضبط السر، يستمر مسار Instagram العام الحالي دون تغيير. عند وجود ملف محلي `cookies/instagram.txt` يبقى مدعوماً كخيار احتياطي.
+- تعرض `/api/status` فقط ما إذا كان سر Instagram مضبوطاً، دون كشف قيمته.
+- يجب إدخال قيمة السر مباشرة في Railway Variables وعدم إرسالها في المحادثة أو رفعها إلى GitHub. استخدم تصدير Netscape من جلسة Instagram موثوقة، ثم Base64 محلياً قبل إضافته إلى المتغير.
+- لا تغيير في منطق Facebook أو TikTok أو Pinterest أو YouTube.
+- النشر المقصود: خدمة Railway الاختبارية فقط بعد مراجعة التعديل. لا نشر على الإنتاج ولا دمج PR تلقائياً.
