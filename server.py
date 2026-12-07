@@ -93,6 +93,12 @@ def api_status():
     import subprocess as _subprocess
     cookie_dir = _os.path.join(_os.path.dirname(__file__), 'cookies')
     cookie_files = [f for f in _os.listdir(cookie_dir) if f.endswith('.txt') and f != 'README.txt'] if _os.path.isdir(cookie_dir) else []
+    instagram_cookie_secret_configured = bool(
+        _os.environ.get('INSTAGRAM_COOKIES_BASE64', '').strip()
+        or _os.environ.get('INSTAGRAM_COOKIES', '').strip()
+    )
+    if instagram_cookie_secret_configured:
+        cookie_files.append('instagram (Railway secret configured)')
     ffmpeg_path = _shutil.which('ffmpeg')
     ffmpeg_version = None
     if ffmpeg_path:
@@ -108,6 +114,7 @@ def api_status():
         'ytdlp_version': yt_dlp.version.__version__,
         'ytdlp_update': _ytdlp_update_status,
         'cookie_files_loaded': cookie_files,
+        'instagram_cookie_secret_configured': instagram_cookie_secret_configured,
         'ffmpeg_available': bool(ffmpeg_path and ffmpeg_version),
         'ffmpeg_version': ffmpeg_version,
         'ffprobe_available': bool(_shutil.which('ffprobe')),
