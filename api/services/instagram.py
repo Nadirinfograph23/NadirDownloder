@@ -312,7 +312,10 @@ def _try_indown(url):
                 typ = (field.get('type') or '').lower()
                 if typ == 'hidden':
                     data[name] = field.get('value', '')
-                elif typ not in ('submit', 'button', 'checkbox', 'radio', 'file'):
+                elif typ in ('submit', 'button'):
+                    # Include named submit controls; some public forms require them.
+                    data[name] = field.get('value', '')
+                elif typ not in ('checkbox', 'radio', 'file'):
                     candidates.append((name, field))
             target = next((x for x in candidates if any(
                 word in (x[0] + ' ' + x[1].get('id', '') + ' ' +
