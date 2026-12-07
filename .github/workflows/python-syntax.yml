@@ -6,7 +6,7 @@ on:
       - "fix/instagram-public-no-cookies-2026-12-07"
   pull_request:
     branches:
-      - "fix/instagram-public-no-cookies-2026-12-07"
+      - "main"
 
 jobs:
   compile:
