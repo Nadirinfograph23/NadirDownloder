@@ -189,16 +189,16 @@ def _cookie_file(platform):
                 lines = [line for line in text.splitlines() if line and not line.startswith('#')]
                 valid_rows = [
                     line for line in lines
-                    if len(line.split('\\t')) >= 7
-                    and 'instagram.com' in line.split('\\t', 1)[0].lower()
+                    if len(line.split('\t')) >= 7
+                    and 'instagram.com' in line.split('\t', 1)[0].lower()
                 ]
                 if not valid_rows:
                     raise ValueError('Instagram cookie secret must be a Netscape-format export containing Instagram cookies')
                 fd, path = tempfile.mkstemp(prefix='nadir-instagram-cookies-', suffix='.txt', dir='/tmp')
                 try:
                     os.fchmod(fd, 0o600)
-                    with os.fdopen(fd, 'w', encoding='utf-8', newline='\\n') as cookie_file:
-                        cookie_file.write(text.rstrip() + '\\n')
+                    with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as cookie_file:
+                        cookie_file.write(text.rstrip() + '\n')
                     _ENV_COOKIE_PATHS[platform] = path
                     return path
                 except Exception:
