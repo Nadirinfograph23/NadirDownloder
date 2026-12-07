@@ -41,3 +41,10 @@ Branch: `fix/instagram-public-no-cookies-2026-12-07`
 - Existing extractors remain as fallbacks. Facebook, TikTok, YouTube, and X routing was not intentionally changed.
 - The live PinDown page exposes a public Pinterest URL input and download action, but the actual form submission protocol and returned media were not verified here. InDown could not be inspected through the available page reader.
 - GitHub push workflow runs were not found for the latest commits. Python syntax checks and real public-post download tests remain outstanding. These additions are not yet confirmed working.
+
+
+## Automated syntax validation (2026-12-07)
+- Added `.github/workflows/python-syntax.yml` on this feature branch.
+- GitHub Actions now compiles `api/` and `server.py` with Python 3.12 on pushes and pull requests to this branch.
+- Workflow commit: `f0c206849cc5e6d71fd134e3740e922b385bc10d`.
+- The workflow run has not yet appeared in the GitHub Actions run list at the time of this update; syntax validation is therefore still pending.
