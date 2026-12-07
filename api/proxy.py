@@ -186,7 +186,7 @@ def _cookie_file(platform):
                     text = content.decode('utf-8-sig')
                 except Exception:
                     raise ValueError('Instagram cookie secret is not valid base64/UTF-8 Netscape cookie data')
-                lines = [line for line in text.splitlines() if line and not line.startswith('#')]
+                lines = [line for line in text.splitlines() if line and (not line.startswith('#') or line.startswith('#HttpOnly_'))]
                 valid_rows = [
                     line for line in lines
                     if len(line.split('\t')) >= 7
