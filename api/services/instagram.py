@@ -305,11 +305,21 @@ def _try_indown(url):
             if (_requests.compat.urlparse(action).hostname or '').lower() not in ('indown.io', 'www.indown.io'):
                 continue
             data, candidates = {}, []
-            for field in form.find_all(['input', 'textarea']):
+            for field in form.find_all(['input', 'textarea', 'button', 'select']):
                 name = field.get('name')
                 if not name:
                     continue
                 typ = (field.get('type') or '').lower()
+                if field.name == 'button':
+                    # Named submit buttons are part of normal HTML form submission.
+                    if typ in ('', 'submit', 'button'):
+                        data[name] = field.get('value', field.get_text(strip=True))
+                    continue
+                if field.name == 'select':
+                    selected = field.find('option', selected=True) or field.find('option')
+                    if selected is not None:
+                        data[name] = selected.get('value', selected.get_text(strip=True))
+                    continue
                 if typ == 'hidden':
                     data[name] = field.get('value', '')
                 elif typ in ('submit', 'button'):
