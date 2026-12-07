@@ -209,7 +209,12 @@ def _ytdlp_download(video_url, platform, format_id, disposition, fmt):
 
     except yt_dlp.utils.DownloadError as e:
         _cleanup(tmp_path)
-        return _json_error(502, f'Download failed: {e}')
+        error_text = str(e)
+        # TikTok Photo Mode is an image carousel, not a video URL supported by this route.
+        # Return a clear client error instead of an opaque upstream 502.
+        if platform == 'tiktok' and '/photo/' in error_text.lower():
+            return _json_error(422, 'هذا منشور صور من TikTok وليس فيديو. تنزيل منشورات الصور غير مدعوم حاليًا.')
+        return _json_error(502, f'Download failed: {error_text}')
     except Exception as e:
         _cleanup(tmp_path)
         return _json_error(502, f'Failed to download video: {e}')
