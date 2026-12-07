@@ -9,4 +9,3 @@ flask
 requests
 sorl-thumbnail-async
 yt-dlp
-parth-dl==1.2.1
