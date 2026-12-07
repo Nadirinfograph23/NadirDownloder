@@ -328,7 +328,7 @@ def _try_indown(url):
                 continue
             html = response.text.replace('\\/', '/').replace('&amp;', '&').replace('\\u0026', '&')
             matches = _CDN_RE.findall(html)
-            matches += re.findall(r"https?://[^\\s\"'<>]+\\.mp4(?:\\?[^\\s\"'<>]*)?", html, re.I)
+            matches += re.findall(r"https?://[^\s\"'<>]+\.mp4(?:\?[^\s\"'<>]*)?", html, re.I)
             result, seen = [], set()
             for item in matches:
                 if item not in seen and any(host in item.lower() for host in ('cdninstagram', 'fbcdn')):
@@ -357,7 +357,12 @@ def extract_instagram(url):
             'links': links,
         }
 
-    # Strategy 1: InDown public form (no cookies)\n    links = _try_indown(url)\n    if links:\n        return _success(links)\n\n    # Strategy 2: snapinsta (most reliable for public posts)
+    # Strategy 1: InDown public form (no cookies)
+    links = _try_indown(url)
+    if links:
+        return _success(links)
+
+    # Strategy 2: snapinsta (most reliable for public posts)
     links = _try_snapinsta(url)
     if links:
         return _success(links)
